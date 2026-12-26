@@ -32,9 +32,10 @@ export function UpgradeForm({ token, view }: { token: string; view: UpgradeView 
       </div>
       {state.error && <p className="text-sm text-destructive">{state.error}</p>}
       {open ? (
-        <div className="flex gap-3">
-          <button className={ui.primary + ' flex-1'} disabled={busy} onClick={() => answer(true)}>Nhận nâng hạng / Accept</button>
-          <button className={ui.ghost + ' flex-1'} disabled={busy} onClick={() => answer(false)}>Không, cảm ơn / No thanks</button>
+        // Điện thoại: hai nút xếp dọc, mỗi nút rộng hết khung (đặt cạnh nhau thì rộng 478px, tràn khỏi màn hình 320–390px)
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button className={ui.primary + ' sm:flex-1'} disabled={busy} onClick={() => answer(true)}>Nhận nâng hạng / Accept</button>
+          <button className={ui.ghost + ' sm:flex-1'} disabled={busy} onClick={() => answer(false)}>Không, cảm ơn / No thanks</button>
         </div>
       ) : (
         <p className="text-center text-sm">

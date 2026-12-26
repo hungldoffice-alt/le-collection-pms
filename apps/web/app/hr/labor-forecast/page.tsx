@@ -35,7 +35,7 @@ export default async function LaborForecastPage(props0: { searchParams: Promise<
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-            <tr><th className="px-3 py-2">Ngày</th><th className="px-3 py-2">Khối lượng việc</th>{(['FO', 'HK', 'SPA', 'FB'] as const).map((d) => <th key={d} className="px-3 py-2 text-right">{DEPT[d]}<div className="font-normal">cần / đã xếp</div></th>)}</tr>
+            <tr><th className="px-3 py-2">Ngày</th><th className="max-lg:min-w-[13rem] px-3 py-2">Khối lượng việc</th>{(['FO', 'HK', 'SPA', 'FB'] as const).map((d) => <th key={d} className="px-3 py-2 text-right">{DEPT[d]}<div className="font-normal">cần / đã xếp</div></th>)}</tr>
           </thead>
           <tbody>
             {f.days.map((d) => (

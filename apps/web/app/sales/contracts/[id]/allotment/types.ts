@@ -9,7 +9,7 @@ export interface PeriodRow {
   lines: { night: string; roomType: string; rooms: number; picked: number; unused: number; rate: string; amount: string }[];
 }
 export interface SettlementView {
-  contract: { id: string; code: string; propertyId: string; agent: { id: string; code: string; name: string; taxCode: string | null; address: string | null; isForeign: boolean }; isActive: boolean; allotmentKind: AllotmentKindCode; cutoffDays: number; commitBp: number | null; commitBasis: 'MONTH' | 'CONTRACT'; penaltyBp: number; validFrom: string; validTo: string; endedOn: string | null; rates: { roomTypeId: string; rate: string; roomType: { code: string; name: string } }[] };
+  contract: { id: string; code: string; propertyId: string; agent: { id: string; code: string; name: string; taxCode: string | null; address: string | null; isForeign: boolean }; isActive: boolean; allotmentKind: AllotmentKindCode; cutoffDays: number; commitBp: number | null; commitBasis: 'MONTH' | 'CONTRACT'; penaltyBp: number; validFrom: string; validTo: string; endedOn: string | null; awaitingEcontract?: boolean; rates: { roomTypeId: string; rate: string; roomType: { code: string; name: string } }[] };
   businessDate: string;
   periods: PeriodRow[];
   voided: Settlement[];

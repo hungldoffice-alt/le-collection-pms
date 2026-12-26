@@ -1,6 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
-import type { InspectionKindCode, InspectionLimits } from '@lc/shared';
+import { INSPECTION_GAUGE_ITEM, type InspectionKindCode, type InspectionLimits } from '@lc/shared';
+import { GuardButton } from '@/components/pms/guard-button';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { recordInspection } from '../../actions';
@@ -16,6 +17,11 @@ export function ScanForm({ token, kind, checklist, limits, requiresPhoto }: { to
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
   const [busy, start] = useTransition();
   const failed = checklist.filter((c) => !ok[c]);
+  // Bình chữa cháy: "kim áp suất" đã là một mục trong danh sách tick, cũng là số đo máy chủ cần. Trước đây trang hỏi câu này hai lần
+  // (một mục trong danh sách, một ô tick riêng bên dưới); nay mục trong danh sách là số đo, ô riêng chỉ còn khi danh sách không có mục đó.
+  const gaugeInList = kind === 'FIRE_EXTINGUISHER' && checklist.includes(INSPECTION_GAUGE_ITEM);
+  const gaugeOk = gaugeInList ? ok[INSPECTION_GAUGE_ITEM] : pressureOk;
+  const abnormal = failed.length > 0 || (kind === 'FIRE_EXTINGUISHER' && !gaugeOk);
 
   async function takePhoto(f: File | undefined) {
     if (!f) return;
@@ -36,9 +42,11 @@ export function ScanForm({ token, kind, checklist, limits, requiresPhoto }: { to
   function submit() {
     const readings: Record<string, number | boolean> = {};
     for (const [k, v] of Object.entries(read)) if (v !== undefined && v !== '') readings[k] = Number(v.replace(',', '.'));
-    if (kind === 'FIRE_EXTINGUISHER') readings.pressureOk = pressureOk;
+    if (kind === 'FIRE_EXTINGUISHER') readings.pressureOk = gaugeOk;
+    // kim áp suất đã gửi qua số đo ("Áp suất bình không đạt"), không ghi lần nữa ở mục không đạt
+    const failedItems = gaugeInList ? failed.filter((c) => c !== INSPECTION_GAUGE_ITEM) : failed;
     start(async () => {
-      const r = await recordInspection(token, { result: failed.length ? 'ABNORMAL' : 'OK', photoAssetId: photo?.id, readings: Object.keys(readings).length ? readings : undefined, failedItems: failed.length ? failed : undefined, notes: notes.trim() || undefined });
+      const r = await recordInspection(token, { result: abnormal ? 'ABNORMAL' : 'OK', photoAssetId: photo?.id, readings: Object.keys(readings).length ? readings : undefined, failedItems: failedItems.length ? failedItems : undefined, notes: notes.trim() || undefined });
       if (r.error) return setMsg({ err: r.error });
       setMsg({ ok: r.result === 'OK' ? 'Đã ghi: đạt' : `Đã ghi: BẤT THƯỜNG, đã báo quản lý${r.issues?.length ? ` (${r.issues.join('; ')})` : ''}` });
     });
@@ -57,13 +65,13 @@ export function ScanForm({ token, kind, checklist, limits, requiresPhoto }: { to
         <legend className="text-sm font-medium">Bỏ tick mục không đạt</legend>
         {checklist.map((c) => (
           <label key={c} className="flex min-h-touch items-center gap-2 rounded-md border border-border px-3 text-sm">
-            <input type="checkbox" className="h-5 w-5" checked={ok[c]} onChange={(e) => setOk((x) => ({ ...x, [c]: e.target.checked }))} />{c}
+            <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={ok[c]} onChange={(e) => setOk((x) => ({ ...x, [c]: e.target.checked }))} />{c}
           </label>
         ))}
       </fieldset>
       {kind === 'POOL' && <>{num('ph', 'pH', `${limits.poolPhMin}–${limits.poolPhMax}`)}{num('chlorinePpm', 'Clo dư (ppm)', `${limits.poolChlorineMin}–${limits.poolChlorineMax}`)}</>}
       {kind === 'GENERATOR' && num('fuelPct', 'Nhiên liệu (%)', `tối thiểu ${limits.generatorFuelMinPct}%`)}
-      {kind === 'FIRE_EXTINGUISHER' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={pressureOk} onChange={(e) => setPressureOk(e.target.checked)} />Kim áp suất ở vùng xanh</label>}
+      {kind === 'FIRE_EXTINGUISHER' && !gaugeInList && <label className="flex min-h-touch items-center gap-2 rounded-md border border-border px-3 text-sm"><input type="checkbox" className="size-5 shrink-0 accent-primary" checked={pressureOk} onChange={(e) => setPressureOk(e.target.checked)} />{INSPECTION_GAUGE_ITEM}</label>}
       <div className="space-y-2">
         <label className={cn(ui.ghost, 'w-full cursor-pointer justify-center')}>
           {uploading ? 'Đang tải ảnh…' : photo ? 'Chụp lại' : `Chụp ảnh tại chỗ${requiresPhoto ? ' (bắt buộc)' : ''}`}
@@ -73,8 +81,11 @@ export function ScanForm({ token, kind, checklist, limits, requiresPhoto }: { to
         {photo && <img src={photo.preview} alt="Ảnh vừa chụp" className="max-h-48 rounded-md" />}
       </div>
       <label className="block text-sm">Ghi chú<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={500} className={cn(ui.input, 'mt-1 h-auto w-full')} /></label>
-      <button className={cn(ui.primary, 'w-full')} disabled={busy || uploading || (requiresPhoto && !photo)} onClick={submit}>{failed.length ? 'Ghi BẤT THƯỜNG' : 'Ghi kết quả'}</button>
-      {msg.err && <p role="alert" className="text-sm text-destructive">{msg.err}</p>}
+      {/* Nút luôn bấm được: điểm bắt buộc ảnh mà chưa chụp thì nói rõ ngay dưới nút, không để nút mờ */}
+      <div className="flex flex-col gap-2">
+        <GuardButton className={cn(ui.primary, 'w-full')} disabled={busy || uploading} blocked={requiresPhoto && !photo && 'Điểm này bắt buộc có ảnh: bấm "Chụp ảnh tại chỗ" ở trên rồi mới ghi kết quả.'} onClick={submit}>{abnormal ? 'Ghi BẤT THƯỜNG' : 'Ghi kết quả'}</GuardButton>
+      </div>
+      {msg.err && <p role="alert" className="text-sm font-medium text-destructive">{msg.err}</p>}
     </div>
   );
 }

@@ -83,7 +83,7 @@ export default async function EventPage(props: { params: Promise<{ id: string }>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {canEdit && <IssueBeoButton id={e.id} disabled={!live.length || !['TENTATIVE', 'DEFINITE'].includes(e.status)} />}
+        {canEdit && <IssueBeoButton id={e.id} blocked={!live.length ? 'Sự kiện chưa có buổi nào: thêm buổi rồi mới phát hành BEO.' : !['TENTATIVE', 'DEFINITE'].includes(e.status) && 'Chỉ phát hành BEO khi sự kiện đang giữ chỗ hoặc đã chốt.'} />}
         {canPost && <PostChargesButton id={e.id} pending={unposted} />}
         {e.beos.map((b) => <PrintPreviewButton key={b.version} doc={{ title: `BEO ${e.code}, bản ${b.version}`, href: `/mice/${e.id}/beo?v=${b.version}` }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}><FileText />Bản {b.version}</PrintPreviewButton>)}
       </div>

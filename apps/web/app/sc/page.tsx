@@ -106,7 +106,7 @@ async function StaffTab({ pid, canEdit }: { pid: string; canEdit: boolean }) {
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">
-          <tr className="border-b border-border"><th className="py-2">Mã</th><th>Họ tên</th><th>Bộ phận</th><th>Chức danh</th><th>Bậc (hệ số)</th><th>Vào làm</th><th>Trạng thái</th></tr>
+          <tr className="border-b border-border"><th className="py-2">Mã</th><th className="max-md:min-w-[10rem]">Họ tên</th><th>Bộ phận</th><th className="max-md:min-w-[8rem]">Chức danh</th><th>Bậc (hệ số)</th><th>Vào làm</th><th>Trạng thái</th></tr>
         </thead>
         <tbody>
           {employees.map((e) => (

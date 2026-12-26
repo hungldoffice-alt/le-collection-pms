@@ -8,6 +8,16 @@ import { CopyValue, LiveStatus } from './live-status';
 
 const BANKS: Record<string, string> = { '970422': 'MB Bank', '970436': 'Vietcombank', '970407': 'Techcombank', '970418': 'BIDV', '970416': 'ACB', '970432': 'VPBank' };
 
+/** Một dòng thông tin chuyển khoản: nhãn bên trái, giá trị bên phải. Màn hình hẹp không đủ chỗ thì cả giá trị xuống dòng dưới, không ngắt giữa số tài khoản hay số tiền. */
+function Row({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className={`ml-auto ${className ?? ''}`}>{children}</dd>
+    </div>
+  );
+}
+
 /** Màn hình QR cho khách quét: dùng ở quầy lễ tân, gửi qua Zalo, hoặc QR Concierge trong phòng. */
 export default async function PayPage(props: { params: Promise<{ ref: string }> }) {
   const params = await props.params;
@@ -26,19 +36,19 @@ export default async function PayPage(props: { params: Promise<{ ref: string }> 
         <span className="lc-arch -left-8 top-6 h-40 w-28" aria-hidden />
         <BrandLogo variant="onDark" propertyId={req.propertyId} className="lc-rise mx-auto w-28 rounded-none" name="Le Collection" />
         <h1 className={`lc-rise mt-4 text-sm font-medium uppercase tracking-[0.18em] ${dim}`} style={{ '--i': 1 } as React.CSSProperties}>Thanh toán chuyển khoản</h1>
-        <div className="lc-rise mt-1 text-4xl font-semibold tabular-nums" style={{ '--i': 2 } as React.CSSProperties}>{Number(req.amount).toLocaleString('vi-VN')} ₫</div>
+        <div className="lc-rise mt-1 whitespace-nowrap text-[clamp(1.5rem,8.5vw,2.25rem)] font-semibold leading-tight tabular-nums" style={{ '--i': 2 } as React.CSSProperties}>{Number(req.amount).toLocaleString('vi-VN')} ₫</div>
         <p className={`lc-rise mt-1 text-sm ${dim}`} style={{ '--i': 3 } as React.CSSProperties}>{BANKS[req.bankBin] ?? req.bankBin}</p>
       </div>
       <div className="-mt-4 space-y-5 rounded-t-[1.75rem] bg-card px-5 pb-6 pt-6">
         <LiveStatus paymentRef={req.paymentRef} svg={svg} expiresAt={req.expiresAt} holdsRoom={req.holdsRoom} transfer={{ bank: BANKS[req.bankBin] ?? req.bankBin, accountNo: req.accountNo, accountName: req.accountName }} initial={{ status: req.status, received: req.received, amount: req.amount, expired: req.expired, roomReleased: req.roomReleased }}>
           <div className="space-y-5">
-        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 rounded-2xl bg-secondary/60 p-4 text-left text-sm">
-          {req.reservationCode && (<><dt className="text-muted-foreground">Mã đặt phòng</dt><dd className="py-1 text-right font-medium">{req.reservationCode}</dd></>)}
-          <dt className="text-muted-foreground">Ngân hàng</dt><dd className="py-1 text-right font-medium">{BANKS[req.bankBin] ?? req.bankBin}</dd>
-          <dt className="text-muted-foreground">Số tài khoản</dt><dd><CopyValue label="số tài khoản" value={req.accountNo} /></dd>
-          {req.accountName && (<><dt className="text-muted-foreground">Chủ tài khoản</dt><dd className="py-1 text-right">{req.accountName}</dd></>)}
-          <dt className="text-muted-foreground">{req.status === 'PARTIAL' ? 'Còn phải chuyển' : 'Số tiền'}</dt><dd><CopyValue label="số tiền" value={due} text={`${Number(due).toLocaleString('vi-VN')} ₫`} /></dd>
-          <dt className="text-muted-foreground">Nội dung</dt><dd><CopyValue label="nội dung chuyển khoản" value={req.paymentRef} mono /></dd>
+        <dl className="space-y-1 rounded-2xl bg-secondary/60 p-4 text-left text-sm">
+          {req.reservationCode && <Row label="Mã đặt phòng" className="py-1 text-right font-medium">{req.reservationCode}</Row>}
+          <Row label="Ngân hàng" className="py-1 text-right font-medium">{BANKS[req.bankBin] ?? req.bankBin}</Row>
+          <Row label="Số tài khoản"><CopyValue label="số tài khoản" value={req.accountNo} /></Row>
+          {req.accountName && <Row label="Chủ tài khoản" className="py-1 text-right">{req.accountName}</Row>}
+          <Row label={req.status === 'PARTIAL' ? 'Còn phải chuyển' : 'Số tiền'}><CopyValue label="số tiền" value={due} text={`${Number(due).toLocaleString('vi-VN')} ₫`} /></Row>
+          <Row label="Nội dung"><CopyValue label="nội dung chuyển khoản" value={req.paymentRef} mono /></Row>
         </dl>
         <p className="text-xs text-muted-foreground">Quét bằng app ngân hàng bất kỳ. Giữ nguyên nội dung chuyển khoản để hệ thống tự ghi nhận.</p>
           </div>

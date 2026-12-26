@@ -1,6 +1,6 @@
 import { fmtDate, fmtDateTime, QA_ZONE_LABEL, type QaZone } from '@lc/shared';
 import Link from 'next/link';
-import type { Me } from '@/lib/api';
+import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
@@ -19,13 +19,13 @@ const zone = (z: string) => QA_ZONE_LABEL[z as QaZone] ?? z;
 /** Phase 119: một lượt kiểm định: chấm điểm (nháp) hoặc xem kết quả đã nộp */
 export default async function QaAuditPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  const [me, a] = await Promise.all([api<Me>('/auth/me'), api<Detail>(`/qa/audits/${params.id}`).catch(() => null)]);
+  const [me, a, properties] = await Promise.all([api<Me>('/auth/me'), api<Detail>(`/qa/audits/${params.id}`).catch(() => null), api<Property[]>('/properties')]);
   if (!a) return <EmptyState heading title="Không tìm thấy lượt kiểm định" description="Lượt kiểm có thể đã bị xoá, hoặc bạn chưa được giao xem lượt kiểm của cơ sở này." action={<a href="/qa" className={ui.ghost}>Về danh sách kiểm định</a>} />;
   const canEdit = a.status === 'DRAFT' && hasPermAt(me, 'QA.AUDIT', a.propertyId);
   return (
     <div className="max-w-5xl space-y-4">
       <Link href={`/qa?property=${a.propertyId}`} className={`${ui.link} -ml-2`}>‹ Kiểm định chất lượng</Link>
-      <PageHeader title={`Lượt kiểm ${fmtDate(a.auditDate)}`} description={`${a.template.name} (${a.template.code} v${a.template.version}) · ${a.propertyId} · người kiểm ${a.auditor}${a.submittedAt ? ` · nộp ${fmtDateTime(a.submittedAt)}` : ' · nháp'}`} />
+      <PageHeader title={`Lượt kiểm ${fmtDate(a.auditDate)}`} description={`${a.template.name} (${a.template.code} v${a.template.version}) · ${properties.find((p) => p.id === a.propertyId)?.name ?? a.propertyId} · người kiểm ${a.auditor}${a.submittedAt ? ` · nộp ${fmtDateTime(a.submittedAt)}` : ' · nháp'}`} />
       {a.status === 'SUBMITTED' ? (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

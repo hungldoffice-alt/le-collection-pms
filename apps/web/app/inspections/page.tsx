@@ -58,7 +58,7 @@ export default async function InspectionsPage(props0: { searchParams: Promise<{ 
         {board.rows.length ? (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Điểm</th><th className="px-3 py-2">Loại</th><th className="px-3 py-2">Tần suất</th><th className="px-3 py-2">Kỳ này</th><th className="px-3 py-2">Lần kiểm gần nhất</th></tr></thead>
+              <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="max-lg:min-w-[12rem] px-3 py-2">Điểm</th><th className="max-lg:min-w-[7rem] px-3 py-2">Loại</th><th className="px-3 py-2">Tần suất</th><th className="px-3 py-2">Kỳ này</th><th className="px-3 py-2">Lần kiểm gần nhất</th></tr></thead>
               <tbody>
                 {board.rows.map((r) => (
                   <tr key={r.id} className="border-t border-border">

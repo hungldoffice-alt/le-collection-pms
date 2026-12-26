@@ -115,7 +115,7 @@ async function Ledger({ qs, account, link, csv }: { qs: string; account: string;
       <h2 className="font-medium">{account.startsWith('111') ? 'Sổ quỹ tiền mặt / ' : ''}Sổ cái TK {b.account.code} – {b.account.name}</h2>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
-          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày</th><th>Số CT</th><th>Diễn giải</th><th>TK</th><th>Đối ứng</th><th className="text-right">Nợ</th><th className="text-right">Có</th><th className="px-3 text-right">Số dư</th></tr></thead>
+          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày</th><th>Số CT</th><th className="max-lg:min-w-[12rem]">Diễn giải</th><th>TK</th><th>Đối ứng</th><th className="text-right">Nợ</th><th className="text-right">Có</th><th className="px-3 text-right">Số dư</th></tr></thead>
           <tbody>
             <tr className="border-t border-border font-medium"><td className="px-3 py-1.5" colSpan={7}>Số dư đầu kỳ</td><td className="px-3 text-right tabular-nums">{vnd(b.opening)}</td></tr>
             {b.rows.map((r, i) => (
@@ -143,7 +143,7 @@ async function Tb({ qs, csv, ledgerLink }: { qs: string; csv: string; ledgerLink
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted text-xs text-muted-foreground">
-            <tr><th className="px-3 py-2 text-left" rowSpan={2}>Số hiệu</th><th className="text-left" rowSpan={2}>Tên tài khoản</th><th colSpan={2}>Số dư đầu kỳ</th><th colSpan={2}>Phát sinh trong kỳ</th><th colSpan={2} className="px-3">Số dư cuối kỳ</th></tr>
+            <tr><th className="px-3 py-2 text-left" rowSpan={2}>Số hiệu</th><th className="max-lg:min-w-[13rem] text-left" rowSpan={2}>Tên tài khoản</th><th colSpan={2}>Số dư đầu kỳ</th><th colSpan={2}>Phát sinh trong kỳ</th><th colSpan={2} className="px-3">Số dư cuối kỳ</th></tr>
             <tr>{['Nợ', 'Có', 'Nợ', 'Có', 'Nợ', 'Có'].map((h, i) => <th key={i} className="px-2 text-right font-normal">{h}</th>)}</tr>
           </thead>
           <tbody>

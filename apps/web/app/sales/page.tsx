@@ -116,7 +116,7 @@ function PerformanceBlock({ perf }: { perf: AllotmentPerformance }) {
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
-            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th>Đối tác</th><th>Loại</th><th className="min-w-40">Đã dùng / quỹ (phòng-đêm)</th><th className="text-right">Còn giữ</th><th>Sắp nhả trong 7 ngày</th><th className="text-right">Phải trả dự kiến</th></tr></thead>
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="max-lg:min-w-[11rem]">Đối tác</th><th>Loại</th><th className="min-w-40">Đã dùng / quỹ (phòng-đêm)</th><th className="text-right">Còn giữ</th><th>Sắp nhả trong 7 ngày</th><th className="text-right">Phải trả dự kiến</th></tr></thead>
             <tbody>
               {perf.rows.map((r) => (
                 <tr key={r.contractId} className="border-t border-border">
@@ -192,7 +192,7 @@ async function Agents({ canSell }: { canSell: boolean }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Mã</th><th>Tên</th><th>Loại</th><th>MST</th><th>Liên hệ</th><th>Hạn thanh toán</th>{exposure && <th className="min-w-36">Dư nợ / hạn mức</th>}<th>HĐ / đặt phòng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
+        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Mã</th><th className="min-w-[12rem]">Tên</th><th>Loại</th><th>MST</th><th>Liên hệ</th><th>Hạn thanh toán</th>{exposure && <th className="min-w-36">Dư nợ / hạn mức</th>}<th>HĐ / đặt phòng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {agents.map((a) => (
             <tr key={a.id} className={cn('border-b border-border', !a.isActive && 'opacity-50')}>

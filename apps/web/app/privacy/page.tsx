@@ -1,4 +1,6 @@
-import type { Me, PrivacyGuest } from '@/lib/api';
+import type { Me, PrivacyGuest, Property } from '@/lib/api';
+import { ui } from '@/lib/ui';
+import { cn } from '@/lib/utils';
 import { api } from '@/lib/server-api';
 import { GuestRow, PrivacyRequests, RetentionPanel } from './privacy-client';
 import type { PrivacyRequestRow } from './types';
@@ -12,6 +14,7 @@ export default async function PrivacyPage(props: { searchParams: Promise<{ q?: s
   const q = searchParams.q?.trim() ?? '';
   const requests = await api<PrivacyRequestRow[]>('/privacy/requests').catch(() => null);
   const guests = q.length >= 2 ? await api<PrivacyGuest[]>(`/privacy/guests?q=${encodeURIComponent(q)}`) : null;
+  const names = guests?.length ? Object.fromEntries((await api<Property[]>('/properties')).map((p) => [p.id, p.name])) : {};
   return (
     <div className="max-w-5xl space-y-4">
       <div>
@@ -25,12 +28,12 @@ export default async function PrivacyPage(props: { searchParams: Promise<{ q?: s
         </section>
       )}
       <form className="flex gap-2">
-        <input name="q" defaultValue={q} placeholder="Tên, số điện thoại, email, số giấy tờ hoặc mã đặt phòng" aria-label="Tên, số điện thoại, email, số giấy tờ hoặc mã đặt phòng" className="w-full max-w-md rounded-md border border-border px-3 py-2 text-sm" />
-        <button className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-fg">Tìm</button>
+        <input name="q" defaultValue={q} placeholder="Tên, số điện thoại, email, số giấy tờ hoặc mã đặt phòng" aria-label="Tên, số điện thoại, email, số giấy tờ hoặc mã đặt phòng" className={cn(ui.input, 'max-w-md')} />
+        <button className={ui.primary}>Tìm</button>
       </form>
       {guests && (
         guests.length ? (
-          <div className="space-y-2">{guests.map((g) => <GuestRow key={g.id} g={g} />)}</div>
+          <div className="space-y-2">{guests.map((g) => <GuestRow key={g.id} g={g} names={names} />)}</div>
         ) : (
           <p className="text-sm text-muted-foreground">Không tìm thấy khách nào trong các cơ sở anh/chị quản lý.</p>
         )

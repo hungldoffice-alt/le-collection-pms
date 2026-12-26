@@ -138,7 +138,7 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
       </div>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
-          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày HĐ</th><th>Ký hiệu / số</th><th>Nhà cung cấp</th><th>Nội dung</th><th>TK</th><th className="text-right">Tiền hàng</th><th className="text-right">Thuế</th><th className="text-right">Tổng</th><th className="px-3">Hạn trả, thanh toán</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
+          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày HĐ</th><th>Ký hiệu / số</th><th className="max-lg:min-w-[10rem]">Nhà cung cấp</th><th className="max-lg:min-w-[12rem]">Nội dung</th><th>TK</th><th className="text-right">Tiền hàng</th><th className="text-right">Thuế</th><th className="text-right">Tổng</th><th className="px-3">Hạn trả, thanh toán</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
           <tbody>
             {list.length === 0 && <tr><td colSpan={10} className="px-3 py-4 text-center text-muted-foreground">Chưa có hoá đơn trong kỳ</td></tr>}
             {list.map((i) => (

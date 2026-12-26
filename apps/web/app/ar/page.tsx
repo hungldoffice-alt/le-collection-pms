@@ -127,7 +127,7 @@ async function Invoices({ accounts, sp, canConvert }: { accounts: ArAccount[]; s
       {rows.length === 0 ? <EmptyState title="Không có hoá đơn công nợ nào" /> : (
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
-            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Số</th><th className="px-3 py-2 font-medium">Ngày</th><th className="px-3 py-2 font-medium">Hạn</th><th className="px-3 py-2 font-medium">Đối tác</th><th className="px-3 py-2 font-medium">Khách</th><th className="px-3 py-2 text-right font-medium">Số tiền</th><th className="px-3 py-2 text-right font-medium">Còn lại</th><th className="px-3 py-2 font-medium">Trạng thái</th></tr></thead>
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Số</th><th className="px-3 py-2 font-medium">Ngày</th><th className="px-3 py-2 font-medium">Hạn</th><th className="px-3 py-2 font-medium max-lg:min-w-[10rem]">Đối tác</th><th className="px-3 py-2 font-medium">Khách</th><th className="px-3 py-2 text-right font-medium">Số tiền</th><th className="px-3 py-2 text-right font-medium">Còn lại</th><th className="px-3 py-2 font-medium">Trạng thái</th></tr></thead>
             <tbody>
               {rows.map((i) => (
                 <tr key={i.id} className="border-t">

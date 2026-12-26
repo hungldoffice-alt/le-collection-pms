@@ -30,7 +30,7 @@ export default async function DunningPage() {
     </tr>
   );
   const Head = ({ first }: { first: string }) => (
-    <thead><tr className="text-left text-xs text-muted-foreground"><th className="pb-1 pr-3 font-normal">{first}</th>{cols.map((k) => <th key={k} className="pb-1 pr-3 text-right font-normal">{AGING_LABEL[k]}</th>)}<th className="pb-1 text-right font-normal">Tổng còn nợ</th></tr></thead>
+    <thead><tr className="text-left text-xs text-muted-foreground"><th className="max-lg:min-w-[11rem] pb-1 pr-3 font-normal">{first}</th>{cols.map((k) => <th key={k} className="pb-1 pr-3 text-right font-normal">{AGING_LABEL[k]}</th>)}<th className="pb-1 text-right font-normal">Tổng còn nợ</th></tr></thead>
   );
   return (
     <div className="max-w-6xl space-y-6">

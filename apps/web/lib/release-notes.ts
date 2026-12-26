@@ -26,6 +26,22 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-143',
+    date: '2026-12-26',
+    title: 'Rà nốt các màn hình còn lại: sự kiện, hợp đồng, quét tem, trang gửi khách',
+    prs: '[143]',
+    items: [
+      { kind: 'Thay đổi', text: 'Trên điện thoại, trang Sự kiện, thẻ Mẫu tin của Tin nhắn khách và thẻ Mã giá không còn tràn ngang màn hình. Tên sự kiện dài hiện đủ hai dòng thay vì bị cắt ở dòng đầu.', roles: [SA, MG, FO] },
+      { kind: 'Thay đổi', text: 'Trên điện thoại và máy tính bảng, cột chữ dài trong bảng (tên, diễn giải, lý do) không còn bị bóp thành mỗi dòng một chữ: cột giữ đủ rộng, bảng kéo ngang trong khung của nó. Áp dụng cho khoảng 35 bảng, ví dụ kỳ lương, danh sách nhân viên, phiếu kho, mua vào, tuổi nợ, kiểm tra PCCC.' },
+      { kind: 'Thay đổi', text: 'Ô số ở đầu trang (ví dụ Tổng thu nhập, Thực lĩnh ở Bảng lương): số tiền dài không còn bị ngắt thành hai dòng. Ô hẹp thì cỡ chữ của số tự thu nhỏ cho vừa một dòng.' },
+      { kind: 'Thay đổi', text: 'Chi tiết sự kiện: nút Phát hành BEO, Lưu quy tắc và Lưu mốc luôn bấm được; còn thiếu gì thì nút nói rõ ngay bên dưới. Việc giao các bộ phận theo BEO ghi ngày của buổi dạng ngày/tháng/năm.', roles: [SA, MG, FNB, HK] },
+      { kind: 'Thay đổi', text: 'Quỹ phòng của hợp đồng đối tác: hợp đồng chưa đặt được quỹ thì trang nói rõ vì sao (đang chờ hợp đồng điện tử ký đủ, đã ngừng từ ngày nào, hay đã hết hạn). Trước đây trang chỉ thiếu form nhập, còn lời báo thì ghi chung là hợp đồng đã ngừng.', roles: [SA, MG, AC] },
+      { kind: 'Thay đổi', text: 'Quét tem bình chữa cháy: mục Kim áp suất ở vùng xanh chỉ còn hỏi một lần (trước đây có hai ô cho cùng một câu). Kỳ kiểm ghi rõ ngày, ví dụ ngày 26/12/2026. Điểm bắt buộc có ảnh mà chưa chụp thì bấm Ghi kết quả sẽ được nhắc chụp ảnh trước.', roles: [HK, FO, MG] },
+      { kind: 'Thay đổi', text: 'Dữ liệu cá nhân khách: trên điện thoại mỗi yêu cầu của khách là một thẻ, xử lý được mà không phải kéo ngang. Kỳ ở của khách ghi tên cơ sở và trạng thái bằng chữ. Nút Xoá (ẩn danh) nói rõ lý do khi khách còn đặt phòng đang hiệu lực.', roles: [MG] },
+      { kind: 'Thay đổi', text: 'Trang gửi khách (đặt phòng, nhận phòng trước, thanh toán, hoá đơn, nâng hạng, khảo sát) vừa màn hình điện thoại nhỏ. Hoá đơn xem trên điện thoại hiện từng dòng dịch vụ thành danh sách. Nút Gửi ở khung nhắn tin và nút gửi khảo sát nói rõ còn thiếu gì thay vì mờ đi.', roles: [FO, MG, SA] },
+    ],
+  },
+  {
     id: '2026-12-26-142',
     date: '2026-12-26',
     title: 'Thuế GTGT 10% từ 01/01/2027',

@@ -108,7 +108,8 @@ async function RunTab({ pid, month, href, canEdit, canApprove, today, props }: {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Nhân viên</TableHead><TableHead>Bộ phận</TableHead><TableHead className="text-right">Công</TableHead><TableHead className="text-right">Lương</TableHead><TableHead className="text-right">Phụ cấp</TableHead><TableHead className="text-right">Làm thêm, lễ</TableHead><TableHead className="text-right">Thưởng</TableHead><TableHead className="text-right">SC</TableHead><TableHead className="text-right">Tổng TN</TableHead><TableHead className="text-right">BH</TableHead><TableHead className="text-right">Thuế</TableHead><TableHead className="text-right">Thực lĩnh</TableHead>{run.status === 'DRAFT' && canEdit && <TableHead><span className="sr-only">Thao tác</span></TableHead>}
+              {/* Bảng 12 cột luôn cuộn ngang trên điện thoại: giữ bề rộng cho tên và bộ phận để không bị bóp còn mỗi dòng một chữ */}
+              <TableHead className="min-w-[11rem]">Nhân viên</TableHead><TableHead className="min-w-[7rem]">Bộ phận</TableHead><TableHead className="text-right">Công</TableHead><TableHead className="text-right">Lương</TableHead><TableHead className="text-right">Phụ cấp</TableHead><TableHead className="text-right">Làm thêm, lễ</TableHead><TableHead className="text-right">Thưởng</TableHead><TableHead className="text-right">SC</TableHead><TableHead className="text-right">Tổng TN</TableHead><TableHead className="text-right">BH</TableHead><TableHead className="text-right">Thuế</TableHead><TableHead className="text-right">Thực lĩnh</TableHead>{run.status === 'DRAFT' && canEdit && <TableHead><span className="sr-only">Thao tác</span></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -143,7 +144,7 @@ async function HistoryTab({ pid, href }: { pid: string; href: (p: Partial<SP>) =
   return (
     <div className="overflow-x-auto rounded-lg border">
       <Table>
-        <TableHeader><TableRow><TableHead>Tháng</TableHead><TableHead>Trạng thái</TableHead><TableHead className="text-right">Tổng thu nhập</TableHead><TableHead className="text-right">Thực lĩnh</TableHead><TableHead className="text-right">DN đóng BH, KPCĐ</TableHead><TableHead>Ghi chú</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Tháng</TableHead><TableHead>Trạng thái</TableHead><TableHead className="text-right">Tổng thu nhập</TableHead><TableHead className="text-right">Thực lĩnh</TableHead><TableHead className="text-right">DN đóng BH, KPCĐ</TableHead><TableHead className="max-lg:min-w-[12rem]">Ghi chú</TableHead></TableRow></TableHeader>
         <TableBody>
           {runs.map((r) => (
             <TableRow key={r.id}>

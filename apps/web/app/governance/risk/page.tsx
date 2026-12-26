@@ -56,7 +56,7 @@ function IndicatorTable({ items }: { items: Indicator[] }) {
   if (!items.length) return <p className={ui.empty}>Không có rủi ro nào đang mở trong phạm vi này.</p>;
   return (
     <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-      <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Rủi ro</th><th>Nhóm</th><th className="text-right">Khả năng</th><th className="text-right">Ảnh hưởng</th><th className="text-right">Điểm</th><th>Mức</th></tr></thead>
+      <thead className="text-left text-xs text-muted-foreground"><tr><th className="max-lg:min-w-[14rem] py-1">Rủi ro</th><th>Nhóm</th><th className="text-right">Khả năng</th><th className="text-right">Ảnh hưởng</th><th className="text-right">Điểm</th><th>Mức</th></tr></thead>
       <tbody>
         {items.map((x, k) => (
           <tr key={`${x.code}${k}`} className="border-t border-border align-top">
@@ -125,7 +125,7 @@ export default async function RiskPage(props: { searchParams: Promise<{ scope?: 
         {(editProps.length > 0 || view.chainEditable) && <AddSheet label="Thêm rủi ro"><RiskForm properties={editProps} chainEditable={view.chainEditable} today={view.today} /></AddSheet>}
         {view.entries.length === 0 ? <p className={ui.empty}>Chưa có rủi ro ghi tay nào.</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Rủi ro</th><th>Phạm vi</th><th className="text-right">Điểm</th><th>Người chịu trách nhiệm</th><th>Hạn rà soát</th><th>Trạng thái</th></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th className="max-lg:min-w-[14rem]">Rủi ro</th><th>Phạm vi</th><th className="text-right">Điểm</th><th>Người chịu trách nhiệm</th><th>Hạn rà soát</th><th>Trạng thái</th></tr></thead>
             <tbody>
               {view.entries.map((e) => (
                 <tr key={e.id} className="border-t border-border align-top">

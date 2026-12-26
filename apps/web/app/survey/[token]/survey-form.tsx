@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BrandLogo, guestTheme, guestThemeStyle, hasOwnLogo } from '@/components/pms/brand';
+import { GuardButton } from '@/components/pms/guard-button';
 import { cn } from '@/lib/utils';
 import { submitSurvey } from './actions';
 
@@ -23,6 +24,7 @@ const T = {
     thanks: 'Cảm ơn quý khách! Hẹn gặp lại tại Phú Quốc.', sorry: 'Cảm ơn quý khách đã chia sẻ. Quản lý sẽ liên hệ để lắng nghe thêm.',
     review: 'Nếu quý khách hài lòng, xin dành một phút chia sẻ cảm nhận để nhiều du khách biết đến chúng tôi:',
     done: 'Quý khách đã gửi khảo sát này. Cảm ơn quý khách!', expired: 'Khảo sát đã hết hạn. Cảm ơn quý khách đã lưu trú cùng chúng tôi.',
+    needStars: 'Quý khách chọn số sao ở đầu trang trước khi gửi.',
   },
   en: {
     title: 'How was your stay?', stars: (n: number) => `${n} star${n > 1 ? 's' : ''}`,
@@ -31,6 +33,7 @@ const T = {
     thanks: 'Thank you! We hope to welcome you back to Phu Quoc.', sorry: 'Thank you for telling us. A manager will reach out to hear more.',
     review: 'If you enjoyed your stay, a short public review would mean a lot to us:',
     done: 'You have already completed this survey. Thank you!', expired: 'This survey has closed. Thank you for staying with us.',
+    needStars: 'Please choose a star rating at the top before sending.',
   },
 };
 
@@ -116,7 +119,7 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
 
           <fieldset className="space-y-3">
             <legend className="font-display text-lg font-semibold leading-snug">{t.recommend}</legend>
-            <div role="radiogroup" aria-label={t.recommend} className="grid grid-cols-11 gap-1">
+            <div role="radiogroup" aria-label={t.recommend} className="grid grid-cols-6 gap-1.5 sm:grid-cols-11 sm:gap-1">
               {Array.from({ length: 11 }, (_, n) => (
                 <button
                   key={n}
@@ -142,7 +145,10 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
           </label>
 
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" size="touch" className="w-full" disabled={pending || rating === 0}>{t.send}</Button>
+          {/* Nút luôn bấm được: chưa chọn sao thì nói rõ còn thiếu gì, thay cho nút mờ không lời giải thích */}
+          <div className="flex flex-col gap-2">
+            <GuardButton as={Button} type="submit" size="touch" className="w-full" disabled={pending} blocked={rating === 0 && t.needStars}>{t.send}</GuardButton>
+          </div>
         </form>
       )}
 

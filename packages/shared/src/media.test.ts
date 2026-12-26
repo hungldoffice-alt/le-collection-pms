@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { imageSize, sniffMime, validateMedia } from './media';
-import { evaluateInspectionReadings, inspectionPeriodKey, inspectionPeriodRange, previousInspectionPeriod } from './inspection';
+import { evaluateInspectionReadings, INSPECTION_CHECKLIST, INSPECTION_GAUGE_ITEM, inspectionPeriodKey, inspectionPeriodLabel, inspectionPeriodRange, previousInspectionPeriod } from './inspection';
 import { PRINT_EN, PRINT_VI, printLabel, parsePrintLang, vndWordsEn, printPaymentMethod } from './print-i18n';
 
 const png = (w: number, h: number) => {
@@ -45,6 +45,17 @@ describe('Phase 83 kỳ kiểm tra', () => {
     expect(inspectionPeriodKey('DAILY', new Date('2026-12-12T18:00:00Z'))).toBe('2026-12-13');
     expect(inspectionPeriodKey('WEEKLY', at)).toBe('2026-W50');
     expect(inspectionPeriodKey('MONTHLY', at)).toBe('2026-12');
+  });
+  it('[143] khoá kỳ viết cho người đọc, ngày theo dd/mm/yyyy', () => {
+    expect(inspectionPeriodLabel(inspectionPeriodKey('SHIFT', at))).toBe('ca 14:00–22:00 ngày 12/12/2026');
+    expect(inspectionPeriodLabel('2026-12-12#S3')).toBe('ca 22:00–06:00 ngày 12/12/2026');
+    expect(inspectionPeriodLabel(inspectionPeriodKey('DAILY', at))).toBe('ngày 12/12/2026');
+    expect(inspectionPeriodLabel(inspectionPeriodKey('WEEKLY', at))).toBe('tuần 50 năm 2026');
+    expect(inspectionPeriodLabel('2027-W01')).toBe('tuần 1 năm 2027');
+    expect(inspectionPeriodLabel(inspectionPeriodKey('MONTHLY', at))).toBe('tháng 12/2026');
+    expect(inspectionPeriodLabel('khác')).toBe('khác');
+    // trang quét tem dựa vào mục này để không hỏi kim áp suất hai lần
+    expect(INSPECTION_CHECKLIST.FIRE_EXTINGUISHER).toContain(INSPECTION_GAUGE_ITEM);
   });
   it('khoảng thời gian và kỳ trước', () => {
     const r = inspectionPeriodRange('SHIFT', new Date('2026-12-12T20:00:00Z'));

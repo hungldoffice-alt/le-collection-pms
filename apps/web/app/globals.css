@@ -142,6 +142,16 @@
    * 794px, /admin/company 661px, /prearrival 530px). :where() không có độ ưu tiên nên sticky, absolute, fixed đặt trên khung vẫn thắng.
    */
   :where(.overflow-x-auto, .overflow-auto, .scroll-table) { position: relative; }
+  /*
+   * Lưới chưa khai số cột ở cỡ màn hình đang xem (ví dụ `grid gap-4 lg:grid-cols-3` trên điện thoại) có một cột ngầm kiểu `auto`: cột đó
+   * không bao giờ hẹp hơn nội dung không ngắt dòng bên trong (tên dài có `truncate`, bảng rộng), nên một cái tên dài là đủ đẩy cả trang
+   * tràn ngang (đo 26/12 ở 390px: /mice 796px vì tên sự kiện, /messages?tab=templates 677px, /rates 406px; /mice còn tràn ở 768px).
+   * Cho cột ngầm đó co được như `grid-cols-1`. :where() không có độ ưu tiên nên mọi `grid-cols-*`, kể cả theo cỡ màn hình, vẫn thắng.
+   * Không áp cho lưới xếp theo cột (`grid-flow-col`), lưới nằm trong ô bảng (bề rộng cột bảng tính theo nội dung ô) và bản in.
+   */
+  @media screen {
+    :where(.grid:not(.grid-flow-col, :where(td, th) *)) { grid-template-columns: minmax(0, 1fr); }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
@@ -170,6 +180,17 @@
   .scroll-table { @apply overflow-x-auto overscroll-x-contain; -webkit-overflow-scrolling: touch; }
   .scroll-table :where(th, td):first-child { @apply sticky left-0 z-[1] bg-card; }
   .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/*
+ * Ô thống kê (Stat): số tiền, ngày, mã dài hơn bề rộng ô thì thu cỡ chữ cho vừa một dòng, không ngắt giữa số (26/12: kỳ lương hiện
+ * "40.832.08" rồi "9" ở dòng dưới; ô hẹp 137–155px gặp với mọi số từ 1–10 triệu). --lc-stat-len là số ký tự của cụm dài nhất không có
+ * khoảng trắng, do component Stat đặt; mỗi ký tự tính 0,64em (chữ số Montserrat đậm vừa, đều cột). Cụm vừa ô thì cỡ chữ giữ nguyên.
+ * Chỉ từ 640px: dưới đó hàng ô số là dải cuộn ngang, ô rộng theo nội dung nên không làm khung chứa được.
+ */
+@media (min-width: 640px) {
+  .lc-stat { container-type: inline-size; }
+  .lc-stat > .lc-stat-value { font-size: clamp(1rem, calc(100cqi / (var(--lc-stat-len, 1) * 0.64)), theme('fontSize.2xl[0]')); }
 }
 
 /*

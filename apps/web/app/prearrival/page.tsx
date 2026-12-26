@@ -47,7 +47,7 @@ export default async function PrearrivalPage(props0: { searchParams: Promise<{ p
           </div>
           {b.items.length === 0 ? <EmptyState title="Không có khách đến đã xác nhận trong khoảng này" /> : (
             <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày đến</th><th>Đặt phòng</th><th>Khách</th><th>Liên kết</th><th className="text-right">Đã khai</th><th>Giờ đến, xe đón, spa</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày đến</th><th>Đặt phòng</th><th className="max-lg:min-w-[9rem]">Khách</th><th>Liên kết</th><th className="text-right">Đã khai</th><th className="max-lg:min-w-[10rem]">Giờ đến, xe đón, spa</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {b.items.map((i) => (
                   <tr key={i.reservationId} className="border-t border-border align-middle">

@@ -26,6 +26,7 @@ const T = {
     send: 'Gửi thông tin', sent: 'Đã nhận thông tin, cảm ơn quý khách. Hẹn gặp quý khách!', again: 'Quý khách có thể mở lại liên kết này để sửa trước khi đến.',
     locked: 'Lễ tân đã nhập thông tin người ở: vui lòng báo lễ tân nếu cần sửa.', already: (n: number) => `Đã khai ${n} người.`, closedIn: 'Quý khách đã nhận phòng. Chúc quý khách kỳ nghỉ vui vẻ!', closed: 'Liên kết đã hết hạn.',
     upgrade: 'Xem lời mời nâng hạng phòng', privacy: 'Ảnh giấy tờ được đọc ngay trên điện thoại, không gửi đi.',
+    needConsent: 'Tích ô đồng ý ở trên trước khi gửi.',
   },
   en: {
     title: 'Online pre-check-in', hello: (n: string) => `Dear ${n}`, intro: 'Share your details before arrival for a faster check-in. Reception will still check original documents when you arrive.',
@@ -38,6 +39,7 @@ const T = {
     send: 'Send details', sent: 'Thank you, we have received your details. See you soon!', again: 'You can open this link again to make changes before arrival.',
     locked: 'Reception has already entered the guest details: please tell reception if anything needs changing.', already: (n: number) => `${n} guest(s) registered.`, closedIn: 'You have checked in. Enjoy your stay!', closed: 'This link has expired.',
     upgrade: 'See your room upgrade offer', privacy: 'Document photos are read on your phone and never uploaded.',
+    needConsent: 'Please tick the consent box above before sending.',
   },
 } as const;
 
@@ -82,10 +84,10 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
   }
   return (
     <Shell property={view.property}>
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{t.title}</h1>
-        <div className="flex gap-1 text-xs">
-          {(['vi', 'en'] as const).map((l) => <button key={l} className={cn('rounded-full px-2.5 py-1', lang === l ? 'bg-primary text-primary-foreground' : 'bg-secondary')} onClick={() => setLang(l)}>{l === 'vi' ? 'Tiếng Việt' : 'English'}</button>)}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 text-xl font-semibold">{t.title}</h1>
+        <div className="flex shrink-0 gap-1 text-xs">
+          {(['vi', 'en'] as const).map((l) => <button key={l} aria-pressed={lang === l} className={cn('whitespace-nowrap rounded-full px-2.5 py-1', lang === l ? 'bg-primary text-primary-foreground' : 'bg-secondary')} onClick={() => setLang(l)}>{l === 'vi' ? 'Tiếng Việt' : 'English'}</button>)}
         </div>
       </div>
       <p>{t.hello(view.guestName)}</p>
@@ -101,15 +103,15 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
         {view.occupants.length > 0 && <p className="text-xs text-muted-foreground">{view.occupantsLocked ? t.locked : t.already(view.occupants.length)} {view.occupants.map((o) => o.fullName).join(', ')}</p>}
         {!view.occupantsLocked && people.map((p, i) => (
           <div key={i} className="space-y-2 rounded-lg border border-border p-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium">{t.person(i)}</span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <IdScanButton label={t.scan} onResult={(s) => fill(i, s)} />
                 {people.length > 1 && <button className={ui.small} onClick={() => setPeople((x) => x.filter((_, j) => j !== i))}>{t.remove}</button>}
               </div>
             </div>
             <label className="block space-y-1 text-sm"><span className="text-xs text-muted-foreground">{t.name}</span><input className={cn(ui.input, 'block w-full')} value={p.fullName} onChange={(e) => set(i, { fullName: e.target.value })} maxLength={120} autoComplete="name" /></label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 items-end gap-2">
               <label className="block space-y-1 text-sm"><span className="text-xs text-muted-foreground">{t.nat}</span><input className={cn(ui.input, 'block w-full uppercase')} value={p.nationality} onChange={(e) => { const nat = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2); set(i, { nationality: nat, ...(nat === 'VN' ? { idType: 'CCCD' as const } : nat.length === 2 ? { idType: 'PASSPORT' as const } : {}) }); }} maxLength={2} /></label>
               <label className="block space-y-1 text-sm"><span className="text-xs text-muted-foreground">{t.idType}</span>
                 <select className={cn(ui.input, 'block w-full')} value={p.idType} onChange={(e) => set(i, { idType: e.target.value as Person['idType'] })}>
@@ -130,11 +132,11 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
 
       <section className="space-y-2">
         <h2 className="font-medium">{t.arrival}</h2>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 items-end gap-2">
           <label className="block space-y-1 text-sm"><span className="text-xs text-muted-foreground">{t.eta}</span><TimeInput className={cn(ui.input, 'block w-full')} value={eta} onChange={(e) => setEta(e.target.value)} /></label>
           <label className="block space-y-1 text-sm"><span className="text-xs text-muted-foreground">{t.flight}</span><input className={cn(ui.input, 'block w-full uppercase')} value={flight} onChange={(e) => setFlight(e.target.value.toUpperCase())} maxLength={10} placeholder="VN1823" /></label>
         </div>
-        {view.pickupOffered && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={pickup} onChange={(e) => setPickup(e.target.checked)} />{t.pickup}</label>}
+        {view.pickupOffered && <label className="flex min-h-11 items-start gap-3 py-1 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={pickup} onChange={(e) => setPickup(e.target.checked)} />{t.pickup}</label>}
       </section>
 
       {view.spa.length > 0 && (
@@ -142,13 +144,13 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
           <h2 className="font-medium">{t.spa}</h2>
           <p className="text-xs text-muted-foreground">{t.spaHint}</p>
           {spa.map((s, i) => (
-            <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-lg border border-border p-2 sm:grid-cols-[1fr_8rem_6rem_auto]">
+            <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-border p-2 sm:grid-cols-[1fr_8rem_6rem_auto]">
               <select aria-label="Dịch vụ spa / Spa service" className={cn(ui.input, 'col-span-2 sm:col-span-1')} value={s.serviceId} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, serviceId: e.target.value } : y)))}>
                 {view.spa.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.durationMin} {t.min} · {formatVnd(BigInt(v.price))} · {v.place}</option>)}
               </select>
               <DateInput aria-label="Ngày / Date" className={ui.input} value={s.date} min={r.checkIn} max={lastNight} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, date: e.target.value } : y)))} />
               <TimeInput aria-label="Giờ / Time" className={ui.input} value={s.time} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, time: e.target.value } : y)))} />
-              <button className={ui.small} onClick={() => setSpa((x) => x.filter((_, j) => j !== i))}>{t.remove}</button>
+              <button className={cn(ui.small, 'col-span-2 justify-self-start sm:col-span-1')} onClick={() => setSpa((x) => x.filter((_, j) => j !== i))}>{t.remove}</button>
             </div>
           ))}
           {spa.length < 4 && <button className={ui.ghost} onClick={() => setSpa((x) => [...x, { serviceId: view.spa[0].id, date: r.checkIn, time: '16:00' }])}>{t.spaAdd}</button>}
@@ -156,8 +158,8 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
       )}
 
       <label className="block space-y-1 text-sm"><span className="font-medium">{t.note}</span><textarea className={cn(ui.input, 'block min-h-[64px] w-full')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></label>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{t.consent}</label>
-      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} blocked={(!consent && 'Tích ô xác nhận trước khi bấm.')} onClick={() => start(async () => {
+      <label className="flex min-h-11 items-start gap-3 py-1 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{t.consent}</label>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} blocked={!consent && t.needConsent} onClick={() => start(async () => {
         const res = await submitPrearrival(token, {
           occupants: view.occupantsLocked || !filled.length ? undefined : filled.map((p) => ({ fullName: p.fullName.trim(), nationality: p.nationality, idType: p.idType, idNumber: p.idNumber || undefined, dateOfBirth: p.dateOfBirth || undefined, gender: p.gender || undefined })),
           eta: eta || undefined, arrivalFlight: flight.trim() || undefined, pickup: view.pickupOffered ? pickup : undefined,

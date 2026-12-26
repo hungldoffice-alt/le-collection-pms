@@ -61,7 +61,7 @@ export default async function JournalExportPage(
           {v.rows.length === 0 ? <EmptyState title="Không có chứng từ trong kỳ" /> : (
             <div tabIndex={0} role="region" aria-label="Bảng bút toán xuất" className="max-h-[28rem] overflow-auto rounded-lg border">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground"><tr><th className="p-2 font-normal">Ngày</th><th className="p-2 font-normal">Số CT</th><th className="p-2 font-normal">Diễn giải</th><th className="p-2 font-normal">TK Nợ</th><th className="p-2 font-normal">TK Có</th><th className="p-2 text-right font-normal">Số tiền</th><th className="p-2 font-normal">Bộ phận</th></tr></thead>
+                <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground"><tr><th className="p-2 font-normal">Ngày</th><th className="p-2 font-normal">Số CT</th><th className="p-2 font-normal max-lg:min-w-[12rem]">Diễn giải</th><th className="p-2 font-normal">TK Nợ</th><th className="p-2 font-normal">TK Có</th><th className="p-2 text-right font-normal">Số tiền</th><th className="p-2 font-normal">Bộ phận</th></tr></thead>
                 <tbody>
                   {v.rows.slice(0, 500).map((r, i) => (
                     <tr key={i} className="border-t">

@@ -139,7 +139,7 @@ async function Services({ pid, canEdit }: { pid: string; canEdit: boolean }) {
     <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
       <section className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
-          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">Mã</th><th className="px-4 py-2 font-medium">Tên</th><th className="px-4 py-2 text-right font-medium">Giá</th><th className="px-4 py-2 font-medium">Buồng phòng chuẩn bị</th>{canEdit && <th><span className="sr-only">Thao tác</span></th>}</tr></thead>
+          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">Mã</th><th className="px-4 py-2 font-medium max-lg:min-w-[11rem]">Tên</th><th className="px-4 py-2 text-right font-medium">Giá</th><th className="px-4 py-2 font-medium max-lg:min-w-[11rem]">Buồng phòng chuẩn bị</th>{canEdit && <th><span className="sr-only">Thao tác</span></th>}</tr></thead>
           <tbody>
             {list.map((s) => (
               <tr key={s.id} className={cn('border-t', !s.isActive && 'text-muted-foreground')}>

@@ -166,7 +166,8 @@ jobs:
           (cd apps/web && npx next build)
       - name: Chạy api + web (nền)
         run: |
-          (cd apps/api && API_PORT=4000 NODE_ENV=production MEDIA_DIR=/tmp/media WEB_ORIGIN=http://localhost:3000 nohup node dist/main.js > /tmp/api.log 2>&1 &)
+          # UPSELL_BUFFER_ROOMS=0: dữ liệu seed không có hạng cao hơn nào trống quá 2 phòng, thiếu biến này thì test trang mời nâng hạng (guest-pages) không tạo được lời mời
+          (cd apps/api && API_PORT=4000 NODE_ENV=production MEDIA_DIR=/tmp/media WEB_ORIGIN=http://localhost:3000 UPSELL_BUFFER_ROOMS=0 nohup node dist/main.js > /tmp/api.log 2>&1 &)
           (cd apps/web && INTERNAL_API_URL=http://localhost:4000/api COOKIE_SECURE=0 nohup npx next start -p 3000 > /tmp/web.log 2>&1 &)
           for i in $(seq 1 60); do curl -sf http://localhost:4000/api/health >/dev/null && curl -sf -o /dev/null http://localhost:3000/login && break; sleep 2; done
           curl -sf http://localhost:4000/api/health >/dev/null || (tail -50 /tmp/api.log; exit 1)

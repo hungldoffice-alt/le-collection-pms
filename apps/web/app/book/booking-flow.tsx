@@ -8,6 +8,7 @@ import { CountdownRing, DoneCheck } from '@/components/pms/motion';
 import { guestTheme, guestThemeStyle } from '@/components/pms/brand';
 import { cn } from '@/lib/utils';
 import { BedDouble, CalendarDays, Search, Users } from 'lucide-react';
+import { WebChat } from './web-chat';
 
 type Img = { url: string; thumbUrl: string; alt: string; width: number | null; height: number | null };
 type Avail = { roomTypeId: string; name: string; maxAdults: number; maxChildren?: number | null; ratePerNight: string; nights: number; total: string; available: number; images?: Img[] };
@@ -128,10 +129,11 @@ export function BookingFlow({ properties, utm, initial }: { properties: { id: st
 
       <ol aria-label="Các bước đặt phòng" className="flex items-center gap-2 text-xs font-medium">
         {['Chọn ngày', 'Chọn phòng', 'Thông tin và thanh toán'].map((l, i) => (
-          <li key={l} aria-current={i === step ? 'step' : undefined} className="flex min-w-0 flex-1 items-center gap-2">
+          // Bước đang làm rộng theo tên của nó (trước đây ba bước chia đều, tên bước bị cắt còn "Chọn p…" trên điện thoại)
+          <li key={l} aria-current={i === step ? 'step' : undefined} className={cn('flex min-w-0 items-center gap-2', i === step ? 'flex-[0_1_auto] sm:flex-1' : i < 2 ? 'flex-1' : 'flex-none sm:flex-1')}>
             <span className={cn('grid size-7 shrink-0 place-items-center rounded-full border transition-colors duration-300', i < step ? 'border-primary bg-primary text-primary-foreground' : i === step ? 'border-primary text-primary' : 'text-muted-foreground')}>{i + 1}</span>
             <span className={cn('truncate', i === step ? 'text-foreground' : 'hidden text-muted-foreground sm:inline')}>{l}</span>
-            {i < 2 && <span className={cn('h-px flex-1 transition-colors duration-500', i < step ? 'bg-primary' : 'bg-border')} aria-hidden />}
+            {i < 2 && <span className={cn('h-px min-w-2 flex-1 transition-colors duration-500', i < step ? 'bg-primary' : 'bg-border')} aria-hidden />}
           </li>
         ))}
       </ol>
@@ -196,13 +198,14 @@ export function BookingFlow({ properties, utm, initial }: { properties: { id: st
           <input name="fullName" required minLength={2} placeholder="Họ và tên" aria-label="Họ và tên" className={input} />
           <input name="phone" required placeholder="Số điện thoại" aria-label="Số điện thoại" inputMode="tel" className={input} />
           <input name="email" type="email" placeholder="Email (không bắt buộc)" aria-label="Email" className={input} />
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="consent" required className="mt-1" />
+          <label className="flex min-h-11 items-start gap-3 py-1 text-sm">
+            <input type="checkbox" name="consent" required className="mt-0.5 size-5 shrink-0 accent-primary" />
             <span>Tôi đồng ý để Le Collection xử lý dữ liệu cá nhân cho việc đặt phòng và lưu trú theo Luật Bảo vệ dữ liệu cá nhân 2025.</span>
           </label>
           <Button type="submit" size="touch" disabled={busy || left === 0} className="lc-sheen w-full rounded-xl">Xác nhận và thanh toán</Button>
         </form>
       )}
+      <WebChat properties={properties} current={propertyId} />
     </div>
   );
 }

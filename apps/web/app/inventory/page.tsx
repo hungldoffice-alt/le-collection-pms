@@ -103,7 +103,7 @@ export default async function InventoryPage(props0: { searchParams: Promise<SP> 
           <section className="space-y-2">
             <div className="flex items-center justify-between"><h2 className="font-semibold">Mặt hàng</h2>{canStore && <ItemDialog />}</div>
             <Table>
-              <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Nhóm</TableHead><TableHead>ĐVT</TableHead><TableHead>TK kho</TableHead><TableHead>TK chi phí</TableHead><TableHead className="text-right">Tồn tối thiểu</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead className="max-lg:min-w-[11rem]">Tên</TableHead><TableHead className="max-lg:min-w-[7rem]">Nhóm</TableHead><TableHead>ĐVT</TableHead><TableHead>TK kho</TableHead><TableHead>TK chi phí</TableHead><TableHead className="text-right">Tồn tối thiểu</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
               <TableBody>
                 {items.map((i) => (
                   <TableRow key={i.id} className={cn(!i.isActive && 'text-muted-foreground')}>
@@ -123,7 +123,7 @@ export default async function InventoryPage(props0: { searchParams: Promise<SP> 
           <section className="space-y-2">
             <div className="flex items-center justify-between"><h2 className="font-semibold">Kho</h2>{canBuy && <WarehouseDialog props={scopeProps.filter((p) => has(['ACCOUNTANT', 'MANAGER'], p.id))} />}</div>
             <Table>
-              <TableHeader><TableRow><TableHead>Mã kho</TableHead><TableHead>Tên</TableHead><TableHead>Cơ sở</TableHead><TableHead>Bộ phận</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Mã kho</TableHead><TableHead className="max-lg:min-w-[9rem]">Tên</TableHead><TableHead>Cơ sở</TableHead><TableHead className="max-lg:min-w-[8rem]">Bộ phận</TableHead></TableRow></TableHeader>
               <TableBody>{warehouses.map((w) => <TableRow key={w.id}><TableCell className="font-mono text-xs">{w.code}</TableCell><TableCell>{w.name}</TableCell><TableCell>{w.propertyId}</TableCell><TableCell>{deptVi(w.usaliDept)}</TableCell></TableRow>)}</TableBody>
             </Table>
           </section>
@@ -188,7 +188,7 @@ async function DocsTab({ q, from, to, type, pid, whName }: { q: string; from: st
         <EmptyState title="Không có phiếu kho trong khoảng ngày này" />
       ) : (
         <Table>
-          <TableHeader><TableRow><TableHead>Số phiếu</TableHead><TableHead>Ngày</TableHead><TableHead>Loại</TableHead><TableHead>Kho</TableHead><TableHead>Diễn giải</TableHead><TableHead className="text-right">Giá trị</TableHead><TableHead>Trạng thái</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Số phiếu</TableHead><TableHead>Ngày</TableHead><TableHead>Loại</TableHead><TableHead>Kho</TableHead><TableHead className="max-lg:min-w-[13rem]">Diễn giải</TableHead><TableHead className="text-right">Giá trị</TableHead><TableHead>Trạng thái</TableHead></TableRow></TableHeader>
           <TableBody>
             {docs.map((d) => (
               <TableRow key={d.id}>

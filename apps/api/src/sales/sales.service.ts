@@ -10,7 +10,7 @@ import { ReservationsService } from '../reservations/reservations.service';
 import { allotmentCells, freeRooms, protectedRooms } from '../room-holds/allotment';
 import { LedgerService } from '../accounting/ledger.service';
 import { AgentBookingDto, CreateAgentDto, CreateContractDto, SetAllotmentDto, SetContractSeasonsDto, UpdateAgentDto, UpdateContractDto } from './dto';
-import { econtractGuardOn, salesContractSigned } from '../common/econtract-guard';
+import { econtractGuardOn, salesContractAwaitingEcontract, salesContractSigned } from '../common/econtract-guard';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD' };
 const pct2bp = (p?: number) => Math.round((p ?? 0) * 100);
@@ -163,7 +163,8 @@ export class SalesService {
   /** Đặt số phòng giữ cho một hạng phòng trên một khoảng đêm (gồm cả hai đầu). Số 0 = bỏ giữ. */
   async setAllotment(contractId: string, dto: SetAllotmentDto, u: AuthUser) {
     const c = await this.contract(contractId);
-    if (!c.isActive) throw new ConflictException('Hợp đồng đã ngừng');
+    // Hợp đồng mới tạo khi bật kiểm soát hợp đồng điện tử cũng ở trạng thái tắt: nói đúng lý do, không gọi là "đã ngừng"
+    if (!c.isActive) throw new ConflictException((await salesContractAwaitingEcontract(this.prisma, c)) ? 'Hợp đồng chưa hiệu lực: chờ hợp đồng điện tử ký đủ' : 'Hợp đồng đã ngừng');
     if (dto.from > dto.to) throw new BadRequestException('Khoảng đêm không hợp lệ');
     if (dto.from < fromDbDate(c.validFrom) || dto.to > fromDbDate(c.validTo)) throw new BadRequestException('Khoảng đêm nằm ngoài thời hạn hợp đồng');
     if (!c.rates.some((r) => r.roomTypeId === dto.roomTypeId)) throw new BadRequestException('Hợp đồng chưa có giá cho hạng phòng này');

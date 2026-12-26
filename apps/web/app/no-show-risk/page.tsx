@@ -50,7 +50,7 @@ export default async function NoShowRiskPage(props0: { searchParams: Promise<{ p
         {risk.rows.length === 0 ? <p className={ui.empty}>Không có khách đến đã xác nhận trong khoảng này.</p> : (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-2 py-1.5 text-left">Đặt phòng</th><th className="px-2 py-1.5 text-left">Đến</th><th className="px-2 py-1.5 text-left">Kênh</th><th className="px-2 py-1.5 text-right">Đã trả / tiền phòng</th><th className="px-2 py-1.5 text-left">Rủi ro</th><th className="px-2 py-1.5 text-left">Lý do</th><th className="px-2 py-1.5 text-left">Xác nhận lại</th></tr></thead>
+              <thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-2 py-1.5 text-left">Đặt phòng</th><th className="px-2 py-1.5 text-left">Đến</th><th className="px-2 py-1.5 text-left">Kênh</th><th className="px-2 py-1.5 text-right">Đã trả / tiền phòng</th><th className="px-2 py-1.5 text-left">Rủi ro</th><th className="max-lg:min-w-[14rem] px-2 py-1.5 text-left">Lý do</th><th className="px-2 py-1.5 text-left">Xác nhận lại</th></tr></thead>
               <tbody>
                 {risk.rows.map((r) => (
                   <tr key={r.id} className="border-t border-border align-top">
