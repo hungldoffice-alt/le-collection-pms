@@ -173,10 +173,10 @@ export const PAGES: InfoPage[] = [
         zh: '可在订房时预订机场接送，或将航班号发给预订团队。车费会在确认前告知。',
       }),
       s({ vi: 'Địa chỉ từng cơ sở', en: 'Property addresses', ko: '숙소 주소', zh: '各酒店地址' }, {
-        vi: '- Le Boutique Hotel: MP 156-157 Marina Square, Khu phức hợp Bãi Trường\n- Le Boutique Villa Jardin: PG15 Palm Garden, Bãi Trường\n- Le Garden Resort & Spa: Tổ 3, Khu phố Cửa Lấp\n- Le Lodge & Glamping Cây Sao: Tổ 5, Ấp Cây Sao\n- Le Harmony Spa & Wellness: Căn SV06-V01-V02, Khu biệt thự Sonasea',
-        en: '- Le Boutique Hotel: MP 156-157 Marina Square, Bai Truong Complex\n- Le Boutique Villa Jardin: PG15 Palm Garden, Bai Truong\n- Le Garden Resort & Spa: Group 3, Cua Lap Quarter\n- Le Lodge & Glamping Cay Sao: Group 5, Cay Sao Hamlet\n- Le Harmony Spa & Wellness: Unit SV06-V01-V02, Sonasea Villas',
-        ko: '- Le Boutique Hotel: 바이쯔엉 단지 Marina Square MP 156-157\n- Le Boutique Villa Jardin: 바이쯔엉 Palm Garden PG15\n- Le Garden Resort & Spa: 끄어럽 3조\n- Le Lodge & Glamping Cây Sao: 까이사오 마을 5조\n- Le Harmony Spa & Wellness: Sonasea 빌라 단지 SV06-V01-V02',
-        zh: '- Le Boutique Hotel：长滩综合区 Marina Square MP 156-157\n- Le Boutique Villa Jardin：长滩 Palm Garden PG15\n- Le Garden Resort & Spa：格拉区第3组\n- Le Lodge & Glamping Cây Sao：盖草村第5组\n- Le Harmony Spa & Wellness：Sonasea 别墅区 SV06-V01-V02',
+        vi: '- Le Boutique Hotel: MP 156-157 Marina Square, Khu phức hợp Bãi Trường\n- Le Boutique Villa Jardin: PG15 Palm Garden, Bãi Trường\n- Le Garden Resort & Spa: Tổ 3, Khu phố Cửa Lấp\n- Le Lodge & Glamping Cây Sao: Tổ 5, Ấp Cây Sao\n- Le Harmony Spa & Wellness: Căn SV06-V01-V02, Khu phức hợp Bãi Trường',
+        en: '- Le Boutique Hotel: MP 156-157 Marina Square, Bai Truong Complex\n- Le Boutique Villa Jardin: PG15 Palm Garden, Bai Truong\n- Le Garden Resort & Spa: Group 3, Cua Lap Quarter\n- Le Lodge & Glamping Cay Sao: Group 5, Cay Sao Hamlet\n- Le Harmony Spa & Wellness: Unit SV06-V01-V02, Bai Truong Complex',
+        ko: '- Le Boutique Hotel: 바이쯔엉 단지 Marina Square MP 156-157\n- Le Boutique Villa Jardin: 바이쯔엉 Palm Garden PG15\n- Le Garden Resort & Spa: 끄어럽 3조\n- Le Lodge & Glamping Cây Sao: 까이사오 마을 5조\n- Le Harmony Spa & Wellness: 바이쯔엉 단지 SV06-V01-V02',
+        zh: '- Le Boutique Hotel：长滩综合区 Marina Square MP 156-157\n- Le Boutique Villa Jardin：长滩 Palm Garden PG15\n- Le Garden Resort & Spa：格拉区第3组\n- Le Lodge & Glamping Cây Sao：盖草村第5组\n- Le Harmony Spa & Wellness：长滩综合区 SV06-V01-V02',
       }),
     ],
   },
@@ -228,10 +228,10 @@ export const PAGES: InfoPage[] = [
     slug: 'diem-den', group: 'guide',
     title: { vi: 'Điểm đến Phú Quốc', en: 'Discover Phu Quoc', ko: '푸꾸옥 여행', zh: '探索富国岛' },
     intro: {
-      vi: 'Mỗi cơ sở Le Collection nằm ở một góc khác của đảo: Bãi Trường phía tây nam, Cửa Lấp giữa đảo, Cây Sao yên tĩnh, Sonasea gần biển.',
-      en: 'Each Le Collection property sits in a different corner of the island: Bai Truong in the south-west, Cua Lap in the middle, quiet Cay Sao and Sonasea by the sea.',
-      ko: 'Le Collection의 숙소는 섬의 서로 다른 곳에 있습니다. 남서쪽 바이쯔엉, 섬 중앙의 끄어럽, 조용한 까이사오, 바다 가까운 Sonasea.',
-      zh: 'Le Collection 各酒店分布在岛上不同角落：西南的长滩、岛中部的格拉、宁静的盖草，以及临海的 Sonasea。',
+      vi: 'Mỗi cơ sở Le Collection nằm ở một góc khác của đảo: Bãi Trường phía tây nam, Cửa Lấp giữa đảo và Cây Sao yên tĩnh.',
+      en: 'Each Le Collection property sits in a different corner of the island: Bai Truong in the south-west, Cua Lap in the middle and quiet Cay Sao.',
+      ko: 'Le Collection의 숙소는 섬의 서로 다른 곳에 있습니다. 남서쪽 바이쯔엉, 섬 중앙의 끄어럽, 조용한 까이사오.',
+      zh: 'Le Collection 各酒店分布在岛上不同角落：西南的长滩、岛中部的格拉，以及宁静的盖草。',
     },
     sections: [
       s({ vi: 'Gợi ý từ đội ngũ', en: 'Tips from our team', ko: '팀 추천', zh: '团队推荐' }, {

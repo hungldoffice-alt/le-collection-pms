@@ -36,6 +36,16 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: '2026-12-27-145',
+    date: '2026-12-27',
+    title: 'Địa chỉ mới của Le Harmony',
+    prs: '[145]',
+    items: [
+      { kind: 'Thay đổi', text: 'Le Harmony Spa & Wellness nay ghi địa chỉ "Căn SV06-V01-V02, Khu phức hợp Bãi Trường, Đặc khu Phú Quốc, Tỉnh An Giang" trên màn hình, bản in và trang Liên hệ của website. Trước đây ghi "Khu biệt thự Sonasea".' },
+      { kind: 'Lưu ý', text: 'Tên và địa chỉ đăng ký trên hoá đơn điện tử, hợp đồng không đổi. Nếu cơ sở đã được sửa địa chỉ bằng tay thì giữ nguyên địa chỉ đó.', roles: [MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-27-144',
     date: '2026-12-27',
     title: 'Tên cơ sở thay cho mã cơ sở ở các màn hình còn lại',

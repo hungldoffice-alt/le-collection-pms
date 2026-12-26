@@ -80,7 +80,7 @@ export const UNIT_BRANDS: Record<string, UnitBrand> = {
   LE_LODGE: { name: 'Le Lodge & Glamping Cây Sao', short: 'Le Lodge', tagline: '& GLAMPING CÂY SAO', family: 'FOREST', bg: '#163626', fg: '#E2BE6A', text: '#163626', address: `Tổ 5, Ấp Cây Sao, ${PQ}` },
   LE_BOUTIQUE: { name: 'Le Boutique Hotel Phú Quốc', short: 'Le Boutique', tagline: 'HOTEL', family: 'CORAL', bg: '#F2795B', fg: '#FFFFFF', text: '#A8442C', address: `Khu phức hợp Bãi Trường, Khu phố Đường Bào, ${PQ}` },
   LE_JARDIN: { name: 'Le Boutique Villa Jardin', short: 'Villa Jardin', tagline: 'VILLA JARDIN', family: 'CORAL', bg: '#F2795B', fg: '#FFFFFF', text: '#A8442C', address: `PG15 Palm Garden, Bãi Trường, ${PQ}` },
-  LE_HARMONY: { name: 'Le Harmony Spa & Wellness', short: 'Le Harmony', tagline: 'SPA & WELLNESS', family: 'CREAM_CORAL', bg: '#F7EFE3', fg: '#F2795B', text: '#A8442C', address: `Căn SV06-V01-V02, Khu biệt thự Sonasea, ${PQ}` },
+  LE_HARMONY: { name: 'Le Harmony Spa & Wellness', short: 'Le Harmony', tagline: 'SPA & WELLNESS', family: 'CREAM_CORAL', bg: '#F7EFE3', fg: '#F2795B', text: '#A8442C', address: `Căn SV06-V01-V02, Khu phức hợp Bãi Trường, ${PQ}` },
 };
 
 export const unitBrand = (propertyId: string | null | undefined): UnitBrand | null => (propertyId && UNIT_BRANDS[propertyId]) || null;
