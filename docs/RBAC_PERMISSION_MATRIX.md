@@ -115,6 +115,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `SYS.AUTOMATION` | Quy tắc tự động của cơ sở (khi … nếu … thì hành động duyệt sẵn): tạo, sửa thành bản mới, ngừng | ✓ |  |  |  |  |  |  |  |  |
 | `FO.TRANSFER.COMP` | Miễn phí chuyến đưa đón không nằm trong gói giá | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.CANCEL` | Huỷ đặt phòng, đánh không đến (no-show) | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.RES.NOSHOW` | Đánh không đến (no-show) từng đặt phòng, không kèm quyền huỷ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.FEE.WAIVE` | Miễn hoặc giảm phí huỷ, phí không đến so với chính sách | ✓ |  |  |  |  |  |  |  |  |
 | `FO.FM.DECLARE` | Khai báo / kết thúc sự kiện bất khả kháng (bão, huỷ chuyến bay, tàu) của cơ sở | ✓ |  |  |  |  |  |  |  |  |
 | `FO.FM.ACTION` | Trong sự kiện bất khả kháng: miễn phí huỷ, giữ cọc làm tín dụng, gia hạn giá hỗ trợ | ✓ | ✓ |  |  |  |  |  |  |  |

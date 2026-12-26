@@ -96,6 +96,8 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SYS.AUTOMATION', module: 'SYS', label: 'Quy tắc tự động của cơ sở (khi … nếu … thì hành động duyệt sẵn): tạo, sửa thành bản mới, ngừng', smile: '-', roles: [MG], requiresAuditLog: true },
   { code: 'FO.TRANSFER.COMP', module: 'FO', label: 'Miễn phí chuyến đưa đón không nằm trong gói giá', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'FO.RES.CANCEL', module: 'FO', label: 'Huỷ đặt phòng, đánh không đến (no-show)', smile: 'RCancelReservation, GCancelReservation', roles: [FO, MG], sensitive: true },
+  // Tách khỏi quyền huỷ (chủ dự án duyệt 26/12/2026): cấp riêng cho người trực đêm mà không kèm quyền huỷ đặt phòng. Không chức danh mẫu nào được cấp sẵn; quản trị cấp trên màn hình Chức danh.
+  { code: 'FO.RES.NOSHOW', module: 'FO', label: 'Đánh không đến (no-show) từng đặt phòng, không kèm quyền huỷ', smile: '-', roles: [FO, MG], sensitive: true },
   { code: 'FO.FEE.WAIVE', module: 'FO', label: 'Miễn hoặc giảm phí huỷ, phí không đến so với chính sách', smile: 'RCancelReservation', roles: [MG], sensitive: true },
   { code: 'FO.FM.DECLARE', module: 'FO', label: 'Khai báo / kết thúc sự kiện bất khả kháng (bão, huỷ chuyến bay, tàu) của cơ sở', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'FO.FM.ACTION', module: 'FO', label: 'Trong sự kiện bất khả kháng: miễn phí huỷ, giữ cọc làm tín dụng, gia hạn giá hỗ trợ', smile: '-', roles: [FO, MG], sensitive: true, requiresAuditLog: true },

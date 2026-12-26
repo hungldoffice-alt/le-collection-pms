@@ -72,7 +72,7 @@ export function ReservationActions({ header, r, sources, segments, openIncidents
     share: r.actions.share && edit,
     copy: r.actions.copy && can('FO.RES.NEW'),
     reinstate: r.actions.reinstate && can('FO.RES.REINSTATE'),
-    noShow: r.actions.noShow && can('FO.RES.CANCEL'),
+    noShow: r.actions.noShow && (can('FO.RES.CANCEL') || can('FO.RES.NOSHOW')),
     cancel: r.actions.cancel && can('FO.RES.CANCEL'),
   };
   const rate = r.actions.edit && can('FO.RES.RATE');
