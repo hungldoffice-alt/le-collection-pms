@@ -22,7 +22,7 @@ export function PhotoPick({ pid, value, onChange, label = 'Chọn ảnh' }: { pi
   const [err, setErr] = useState('');
   return (
     <span className="inline-flex flex-wrap items-center gap-2 text-xs">
-      {value && <a className="underline" href={`/media/file/${encodeURIComponent(pid)}/${value}`} target="_blank" rel="noreferrer">Xem ảnh</a>}
+      {value && <a className={ui.link} href={`/media/file/${encodeURIComponent(pid)}/${value}`} target="_blank" rel="noreferrer">Xem ảnh</a>}
       <label className={cn(ui.small, 'cursor-pointer')}>
         {busy ? 'Đang tải…' : value ? 'Đổi ảnh' : label}
         <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" disabled={busy} onChange={async (e) => {

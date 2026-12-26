@@ -24,7 +24,7 @@ const when = (s: Pick<ReportSchedule, 'frequency' | 'weekday' | 'monthDay' | 'ho
   : `Hằng ngày, ${s.hour} giờ`;
 const dmy = (s: string | null | undefined) => fmtDate(s);
 
-export function ScheduleList({ items, names }: { items: ReportSchedule[]; names: Record<string, string> }) {
+export function ScheduleList({ items, names, emptyAction }: { items: ReportSchedule[]; names: Record<string, string>; /** Nút đặt lịch đầu tiên, hiện trong khung trống */ emptyAction?: React.ReactNode }) {
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -37,7 +37,7 @@ export function ScheduleList({ items, names }: { items: ReportSchedule[]; names:
     else toast.success(ok);
     router.refresh();
   };
-  if (!items.length) return <EmptyState title="Chưa có lịch gửi nào" description="Chọn báo cáo bên dưới, đặt giờ và email nhận." />;
+  if (!items.length) return <EmptyState title="Chưa có lịch gửi nào" description="Đặt lịch để báo cáo tự về email mỗi ngày, mỗi tuần hoặc mỗi tháng, kèm file Excel." action={emptyAction} />;
   return (
     <ul className="grid gap-3 lg:grid-cols-2">
       {items.map((s) => (
@@ -96,9 +96,8 @@ export function ScheduleForm({ defs, props, initialKey, initialProperty }: { def
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-2xl border bg-card p-4">
-      <h2 className="font-medium">Đặt lịch mới</h2>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <form onSubmit={submit} className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm text-muted-foreground">Báo cáo
           <select className={ui.input} value={key} onChange={(e) => { setKey(e.target.value); setPeriod(e.target.value === 'forecast' ? 'NEXT_30_DAYS' : 'PREV_DAY'); }}>
             {defs.map((d) => <option key={d.key} value={d.key}>{d.group} · {d.title}</option>)}
@@ -115,7 +114,11 @@ export function ScheduleForm({ defs, props, initialKey, initialProperty }: { def
             {PERIODS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}
           </select>
         </label>
-        <fieldset className="flex flex-col gap-1 text-sm text-muted-foreground">
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">Giờ gửi
+          <select className={cn(ui.input, 'tabular-nums')} value={hour} onChange={(e) => setHour(Number(e.target.value))}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}</select>
+        </label>
+        {/* Ngăn bên chia hai cột, mỗi cột khoảng 260px: ba lựa chọn lặp lại cần cả hai cột mới đủ một dòng */}
+        <fieldset className="flex flex-col gap-1 text-sm text-muted-foreground sm:col-span-2">
           <legend className="mb-1">Lặp lại</legend>
           <div className="flex rounded-xl bg-secondary p-1" role="radiogroup">
             {(['DAILY', 'WEEKLY', 'MONTHLY'] as const).map((f) => (
@@ -139,10 +142,7 @@ export function ScheduleForm({ defs, props, initialKey, initialProperty }: { def
             </select>
           </label>
         )}
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">Giờ gửi
-          <select className={cn(ui.input, 'tabular-nums')} value={hour} onChange={(e) => setHour(Number(e.target.value))}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}</select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground sm:col-span-2 xl:col-span-1">Email nhận (tối đa 5, cách nhau dấu phẩy)
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground sm:col-span-2">Email nhận (tối đa 5, cách nhau dấu phẩy)
           <input name="email" type="text" inputMode="email" autoComplete="email" required className={ui.input} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="gm@lecollection.vn" />
         </label>
       </div>

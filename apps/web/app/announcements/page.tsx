@@ -34,7 +34,7 @@ export default async function AnnouncementsPage(props0: { searchParams: Promise<
       <PageHeader
         title="Phát thông báo ra loa"
         description="Gõ thông báo, chọn bộ phận: loa của bộ phận đó kêu chuông rồi đọc bằng giọng tiếng Việt và hiện chữ trên màn hình. Loa đặt ở khu khách chỉ đọc câu bạn chọn phát cho khách, không bao giờ đọc tên khách hay số tiền."
-        actions={canManage ? <Link href={`/announcements/speakers?property=${pid}`} className="text-sm font-medium text-primary underline-offset-2 hover:underline">Máy loa</Link> : undefined}
+        actions={canManage ? <Link href={`/announcements/speakers?property=${pid}`} className={ui.link}>Máy loa</Link> : undefined}
       />
       {mine.length > 1 && (
         <FilterForm className="flex flex-wrap items-center gap-2 text-sm">

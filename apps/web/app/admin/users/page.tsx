@@ -20,7 +20,7 @@ export default async function UsersPage(props0: { searchParams: Promise<SP> }) {
   try {
     users = await api<UserRow[]>('/users');
   } catch (e) {
-    if (e instanceof ApiError && e.status === 403) return <EmptyState title="Bạn chưa được cấp quyền quản lý tài khoản" description="Liên hệ bộ phận CNTT hoặc quản trị hệ thống." action={<Link className="underline" href="/">Về trang chủ</Link>} />;
+    if (e instanceof ApiError && e.status === 403) return <EmptyState title="Bạn chưa được cấp quyền quản lý tài khoản" description="Liên hệ bộ phận CNTT hoặc quản trị hệ thống." action={<Link className={ui.ghost} href="/">Về trang chủ</Link>} />;
     throw e;
   }
   const [positions, props, employees] = await Promise.all([api<PositionRow[]>('/positions'), api<Property[]>('/properties'), api<LinkableEmployee[]>('/users/linkable-employees').catch(() => [] as LinkableEmployee[])]);
@@ -54,7 +54,7 @@ export default async function UsersPage(props0: { searchParams: Promise<SP> }) {
         </form>
       </div>
       {list.length === 0 ? (
-        <EmptyState title="Không có tài khoản phù hợp" description="Đổi bộ lọc hoặc thêm tài khoản mới." />
+        <EmptyState title="Không có tài khoản phù hợp" description="Đổi bộ lọc hoặc thêm tài khoản mới." action={sp.q || status !== 'all' ? <Link className={ui.ghost} href="/admin/users">Xoá bộ lọc</Link> : undefined} />
       ) : (
         <Table>
           <TableHeader>

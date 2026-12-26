@@ -49,7 +49,7 @@ export default async function IntegrationsPage(props: { searchParams: Promise<{ 
       <section className="space-y-2">
         <h2 className="font-medium">Khoá API đối tác</h2>
         {keys.length === 0 ? <p className={ui.empty}>Chưa có khoá nào.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Tên</th><th>Mã đầu</th><th>Tài khoản</th><th>Tạo / xoay</th><th>Dùng gần nhất</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {keys.map((k) => (
@@ -61,7 +61,7 @@ export default async function IntegrationsPage(props: { searchParams: Promise<{ 
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
         <NewKey />
         <p className="text-xs text-muted-foreground">Đối tác gửi khoá ở header <code>X-API-Key</code> hoặc <code>Authorization: ApiKey …</code>. Quyền của khoá là quyền của tài khoản dịch vụ được gắn.</p>

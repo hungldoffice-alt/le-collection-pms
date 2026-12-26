@@ -212,7 +212,7 @@ export function CommissionTable({ propertyId, rows, canPay }: { propertyId: stri
       </div>
       {note}
       <p className="text-xs text-muted-foreground">Hoa hồng chỉ ghi nhận khi khách đã trả phòng và mọi folio đã đóng, tính trên doanh thu phòng trước phí phục vụ và VAT. Hợp đồng giá net không có hoa hồng.</p>
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="w-6"><span className="sr-only">Chọn</span></th><th className="py-2">Đối tác</th><th>Đặt phòng</th><th>Khách</th><th>Lưu trú</th><th className="text-right">Doanh thu phòng</th><th className="text-right">%</th><th className="text-right">Hoa hồng</th><th className="px-2">Trạng thái</th></tr></thead>
         <tbody>
           {rows.map((r) => (
@@ -230,7 +230,7 @@ export function CommissionTable({ propertyId, rows, canPay }: { propertyId: stri
           ))}
           {rows.length === 0 && <tr><td colSpan={9} className="py-4 text-muted-foreground">Chưa có hoa hồng.</td></tr>}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

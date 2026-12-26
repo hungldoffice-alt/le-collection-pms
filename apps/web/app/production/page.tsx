@@ -51,7 +51,7 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
       <section className="space-y-2">
         <h2 className="font-medium">Hiệu suất tháng này</h2>
         {yieldRep.rows.length === 0 ? <p className={ui.empty}>Chưa có mẻ nào trong tháng.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Xưởng</th><th>Sản phẩm</th><th className="text-right">Số mẻ</th><th className="text-right">Thành phẩm</th><th className="text-right">Phế phẩm</th><th className="text-right">Hiệu suất</th><th className="text-right">Mục tiêu</th><th className="text-right">Mẻ dưới mục tiêu</th></tr></thead>
             <tbody>
               {yieldRep.rows.map((r) => (
@@ -66,13 +66,13 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Mẻ gần đây</h2>
         {batches.length === 0 ? <p className={ui.empty}>Chưa có mẻ nào.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Số mẻ</th><th>Ngày</th><th>Sản phẩm</th><th className="text-right">Thành phẩm</th><th className="text-right">Phế phẩm</th><th className="text-right">Hiệu suất</th><th>Phiếu xuất kho</th><th>Người ghi</th><th>Kiểm tra nước</th></tr></thead>
             <tbody>
               {batches.map((b) => (
@@ -90,14 +90,14 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Sổ vỏ bình ký quỹ</h2>
         {canCont && <NewContainerAccount pid={pid} props={props.map((p) => ({ id: p.id, name: p.name }))} />}
         {accounts.length === 0 ? <p className={ui.empty}>Chưa mở sổ vỏ bình nào.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Nơi nhận</th><th>Loại</th><th className="text-right">Đã giao</th><th className="text-right">Đã nhận</th><th className="text-right">Mất</th><th className="text-right">Đang giữ</th><th className="text-right">Ký quỹ phải hoàn</th><th className="text-right">Ký quỹ giữ lại</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {accounts.map((a) => (
@@ -111,7 +111,7 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
         <p className="text-xs text-muted-foreground">Ký quỹ vỏ chỉ theo dõi ở đây, không tự ghi sổ cái: kế toán hạch toán nhận / hoàn ký quỹ theo chứng từ thu chi.</p>
       </section>

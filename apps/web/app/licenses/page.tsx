@@ -57,7 +57,7 @@ export default async function LicensesPage(props0: { searchParams: Promise<{ all
           </ul>
         </section>
       )}
-      <div className="text-sm"><a className="text-primary underline-offset-2 hover:underline" href={searchParams.all ? '/licenses' : '/licenses?all=1'}>{searchParams.all ? 'Chỉ xem giấy đang theo dõi' : 'Xem cả giấy đã gia hạn / ngừng'}</a></div>
+      <div className="text-sm"><a className={`${ui.link} -ml-2`} href={searchParams.all ? '/licenses' : '/licenses?all=1'}>{searchParams.all ? 'Chỉ xem giấy đang theo dõi' : 'Xem cả giấy đã gia hạn / ngừng'}</a></div>
       {shown.length === 0 ? <p className={ui.empty}>Chưa có giấy tờ nào.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

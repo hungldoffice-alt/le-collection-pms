@@ -108,7 +108,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     steps: ['Chọn báo cáo ở cột trái.', 'Chọn cơ sở và kỳ, bấm Xem.', 'In (lưu PDF) hoặc tải Excel.'],
     tips: ['Nhóm "Kiểm soát": sửa, huỷ, hoàn tiền, ghi đè giá; mặc định là ngày kinh doanh hiện tại.', 'Muốn nhận qua email hằng ngày/tuần/tháng: bấm "Gửi định kỳ qua email".'],
   },
-  '/reports/schedules': { title: 'Gửi báo cáo định kỳ', intro: 'Tự đặt lịch nhận báo cáo qua email, kèm file Excel.', steps: ['Chọn báo cáo, cơ sở và kỳ số liệu.', 'Chọn lặp lại, giờ gửi, email nhận.', 'Bấm "Gửi thử ngay" để kiểm tra.'], tips: ['Báo cáo chạy theo quyền của người đặt lịch; tài khoản bị khoá thì lịch tự dừng.'] },
+  '/reports/schedules': { title: 'Gửi báo cáo định kỳ', intro: 'Tự đặt lịch nhận báo cáo qua email, kèm file Excel.', steps: ['Bấm "Đặt lịch mới", chọn báo cáo, cơ sở và kỳ số liệu.', 'Chọn lặp lại, giờ gửi, email nhận rồi bấm "Đặt lịch gửi".', 'Bấm "Gửi thử ngay" để kiểm tra.'], tips: ['Báo cáo chạy theo quyền của người đặt lịch; tài khoản bị khoá thì lịch tự dừng.'] },
   '/hr': { title: 'Nhân sự', intro: 'Hồ sơ nhân viên, hợp đồng, ca làm, chấm công, nghỉ phép, đào tạo.' },
   '/payroll': { title: 'Bảng lương', intro: 'Tính lương tháng, bảo hiểm, thuế TNCN; duyệt thì ghi sổ kế toán.' },
   '/sc': { title: 'Quỹ phí phục vụ', intro: 'Chia phí phục vụ 5% cho nhân viên theo ngày công và KPI.' },

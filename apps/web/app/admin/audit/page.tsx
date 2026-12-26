@@ -64,7 +64,7 @@ export default async function AuditPage(props0: { searchParams: Promise<SP> }) {
       {typeof data === 'string' ? (
         <EmptyState title="Không xem được nhật ký" description={data} />
       ) : data.rows.length === 0 ? (
-        <EmptyState title="Không có thao tác nào khớp bộ lọc" description="Bỏ bớt điều kiện lọc hoặc chọn khoảng ngày khác." />
+        <EmptyState title="Không có thao tác nào khớp bộ lọc" description="Bỏ bớt điều kiện lọc hoặc chọn khoảng ngày khác." action={KEYS.some((k) => sp[k]) ? <Link className={ui.ghost} href="/admin/audit">Bỏ lọc</Link> : undefined} />
       ) : (
         <>
           <p className="text-sm text-muted-foreground">{data.total.toLocaleString('vi-VN')} thao tác{KEYS.some((k) => sp[k]) && <>. <Link className="underline" href="/admin/audit">Bỏ lọc</Link></>}</p>

@@ -28,10 +28,10 @@ export async function Statements({ from, to, pid, view, link }: { from: string; 
       <div className="space-y-3">
         {sub}
         <div className="flex items-center justify-between"><div><h2 className="font-semibold">Báo cáo kết quả hoạt động kinh doanh</h2><p className="text-xs text-muted-foreground">Mẫu số B02-DN (Thông tư 99/2025/TT-BTC) · từ {dmy(b.from)} đến {dmy(b.to)} · đơn vị tính: đồng</p></div><ExportButtons href={`/accounting/export/b02?${qs}`} csv /></div>
-        <table className="w-full max-w-4xl text-sm">
+        <div className="overflow-x-auto max-w-4xl"><table className="w-full text-sm">
           <thead className="bg-muted text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left">Chỉ tiêu</th><th>Mã số</th><th className="text-right">Kỳ này</th><th className="px-3 text-right">Cùng kỳ năm trước</th></tr></thead>
           <tbody>{b.lines.map((l) => <tr key={l.code} className={cn('border-t border-border', l.level === 0 && 'font-semibold')}><td className={cn('px-3 py-1.5', l.level === 2 && 'pl-8 italic')}>{l.name}</td><td className="text-center font-mono text-xs">{l.code}</td><td className="text-right tabular-nums">{money(l.value)}</td><td className="px-3 text-right tabular-nums text-muted-foreground">{money(l.prior)}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       </div>
     );
   }
@@ -43,7 +43,7 @@ export async function Statements({ from, to, pid, view, link }: { from: string; 
       <div className="flex items-center justify-between"><div><h2 className="font-semibold">Báo cáo tình hình tài chính</h2><p className="text-xs text-muted-foreground">Mẫu số B01-DN (Thông tư 99/2025/TT-BTC) · tại ngày {dmy(b.asOf)} · đơn vị tính: đồng</p></div><ExportButtons href={`/accounting/export/b01?${qs}`} csv /></div>
       <p className={cn('text-sm', b.check.balanced ? 'text-success' : 'text-destructive')}>{b.check.balanced ? `Cân: tổng tài sản = tổng nguồn vốn = ${vnd(b.check.assets)} đ` : `Không cân: tài sản ${vnd(b.check.assets)} khác nguồn vốn ${vnd(b.check.sources)}`}</p>
       {b.unmapped.length > 0 && <p className="text-sm text-destructive">Tài khoản có số dư chưa đưa vào chỉ tiêu nào: {b.unmapped.map((u) => `${u.account} (${vnd(u.balance)})`).join(', ')}</p>}
-      <table className="w-full max-w-4xl text-sm">
+      <div className="overflow-x-auto max-w-4xl"><table className="w-full text-sm">
         <thead className="bg-muted text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left">Chỉ tiêu</th><th>Mã số</th><th className="text-right">Số cuối kỳ</th><th className="px-3 text-right">Số đầu năm</th></tr></thead>
         <tbody>
           {b.lines.filter((l) => l.level < 2 || l.value !== '0' || l.opening !== '0').map((l) => (
@@ -55,7 +55,7 @@ export async function Statements({ from, to, pid, view, link }: { from: string; 
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <p className="max-w-4xl text-xs text-muted-foreground">Chỉ tiêu chi tiết không có số liệu được ẩn trên màn hình; file CSV giữ đủ mã số theo mẫu. Công nợ, chi phí trả trước đang trình bày ngắn hạn; kế toán trưởng phân loại dài hạn (nếu có) trước khi nộp.</p>
     </div>
   );
@@ -103,10 +103,10 @@ export async function VatReturn({ period, link, canFile, isAdmin }: { period: st
         {p.blockers.map((w) => <p key={w} className="text-sm text-destructive">Chưa chốt được: {w}</p>)}
         {p.warnings.map((w) => <p key={w} className="text-sm text-warning">{w}</p>)}
         {p.nonCashAdjustment && p.nonCashAdjustment.invoices > 0 && <p className="text-sm text-muted-foreground">Chỉ tiêu [25] đã trừ {vnd(p.nonCashAdjustment.vat)} thuế của {p.nonCashAdjustment.invoices} hoá đơn từ 5 triệu trả tiền mặt trong kỳ (không được khấu trừ).</p>}
-        <table className="w-full max-w-3xl text-sm">
+        <div className="overflow-x-auto max-w-3xl"><table className="w-full text-sm">
           <thead className="bg-muted text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left">Chỉ tiêu</th><th>Mã</th><th className="px-3 text-right">Số tiền</th></tr></thead>
           <tbody>{ROWS.map(([k, name, bold]) => <tr key={k} className={cn('border-t border-border', bold && 'font-semibold')}><td className="px-3 py-1.5">{name}</td><td className="text-center font-mono text-xs">[{k}]</td><td className="px-3 text-right tabular-nums">{vnd(p.rows[k] ?? '0')}</td></tr>)}</tbody>
-        </table>
+        </table></div>
         {p.reducedRateAppendix.length > 0 && (
           <div className="max-w-3xl rounded-lg border border-border p-3 text-sm">
             <div className="font-medium">Phụ lục giảm thuế GTGT</div>

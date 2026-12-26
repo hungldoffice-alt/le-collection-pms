@@ -71,25 +71,25 @@ export default async function BreakfastForecastPage(props0: { searchParams: Prom
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="space-y-2">
           <h2 className="font-semibold">Theo gói ăn</h2>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Gói</th><th className="text-right">Phòng</th><th className="text-right">Người lớn</th><th className="text-right">Trẻ em</th></tr></thead>
             <tbody>
               {Object.entries(shown.byMealPlan).map(([k, c]) => (
                 <tr key={k} className="border-t border-border"><td className="py-1">{MEAL_PLAN_LABEL[k] ?? k}</td><td className="text-right tabular-nums">{c.rooms}</td><td className="text-right tabular-nums">{c.adults}</td><td className="text-right tabular-nums">{c.children}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
         <section className="space-y-2">
           <h2 className="font-semibold">Theo quốc tịch</h2>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Quốc tịch</th><th className="text-right">Phòng</th><th className="text-right">Người lớn</th><th className="text-right">Trẻ em</th></tr></thead>
             <tbody>
               {shown.byNationality.map((n) => (
                 <tr key={n.code ?? 'none'} className="border-t border-border"><td className="py-1">{n.label}</td><td className="text-right tabular-nums">{n.rooms}</td><td className="text-right tabular-nums">{n.adults}</td><td className="text-right tabular-nums">{n.children}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <p className="text-xs text-muted-foreground">Quốc tịch lấy theo khách đứng tên đặt phòng.</p>
         </section>
       </div>
@@ -104,7 +104,7 @@ export default async function BreakfastForecastPage(props0: { searchParams: Prom
       <section className="space-y-2">
         <h2 className="font-semibold">Dự báo so với thực tế</h2>
         {history.length === 0 ? <p className={ui.empty}>Chưa có dự báo nào đã gửi.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Sáng</th><th className="text-right">Dự báo</th><th className="text-right">Đã soát</th><th className="text-right">Suất thêm</th><th className="text-right">Tỷ lệ</th><th>Gửi lần</th></tr></thead>
             <tbody>
               {history.map((h) => (
@@ -118,7 +118,7 @@ export default async function BreakfastForecastPage(props0: { searchParams: Prom
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>

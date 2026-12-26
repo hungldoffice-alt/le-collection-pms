@@ -70,7 +70,7 @@ export default async function TransfersPage(
                   <span className="font-semibold tabular-nums">{time(j.scheduledAt)}–{time(j.endsAt)}</span>
                   <span>{j.direction === 'PICKUP' ? 'Đón' : 'Tiễn'} {j.place ?? (j.location === 'PIER' ? 'bến tàu' : j.location === 'AIRPORT' ? 'sân bay' : '')}{j.flightNumber ? ` · ${j.flightNumber}` : ''}</span>
                   <span className="font-medium">{j.guestName}</span>
-                  {j.reservation && <a className="text-primary underline-offset-2 hover:underline" href={`/reservations?q=${j.reservation.code}`}>{j.reservation.code}</a>}
+                  {j.reservation && <a className={`${ui.rowLink} text-primary`} href={`/reservations?q=${j.reservation.code}`}>{j.reservation.code}</a>}
                   <span className="text-muted-foreground">{j.passengerCount} khách, {j.luggageCount} kiện</span>
                   <span className="ml-auto text-xs">{STATUS[j.status] ?? j.status}</span>
                 </div>

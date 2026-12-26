@@ -15,6 +15,8 @@ type Props = {
   variant?: 'primary' | 'small';
   /** Giữ ngăn mở sau khi lưu (form nhập liên tiếp nhiều dòng) */
   keepOpen?: boolean;
+  /** Mở sẵn khi vào trang (vd tới từ một đường dẫn đã chọn sẵn nội dung cần thêm) */
+  defaultOpen?: boolean;
   className?: string;
   children: React.ReactNode;
 };
@@ -24,8 +26,8 @@ type Props = {
  * Trên điện thoại ngăn chiếm cả màn hình. Lưu xong (FeedbackProvider phát sự kiện lc:action-ok từ form) thì ngăn tự đóng;
  * lỗi thì giữ nguyên để sửa. Đóng ngăn là bỏ nội dung đang nhập dở.
  */
-export function AddSheet({ label, title, description, variant = 'small', keepOpen, className, children }: Props) {
-  const [open, setOpen] = useState(false);
+export function AddSheet({ label, title, description, variant = 'small', keepOpen, defaultOpen = false, className, children }: Props) {
+  const [open, setOpen] = useState(defaultOpen);
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!el || keepOpen) return;

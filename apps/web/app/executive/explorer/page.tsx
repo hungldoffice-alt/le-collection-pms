@@ -69,7 +69,7 @@ export default async function ExplorerPage(
         {d.breadcrumbs.map((b, i) => (
           <span key={b.level} className="flex items-center gap-1">
             {i > 0 && <span className="text-muted-foreground">›</span>}
-            <Link className="underline-offset-2 hover:underline" href={crumbHref(b.level)}>{b.label}</Link>
+            <Link className="lc-row-link rounded-md px-1 underline-offset-2 hover:underline" href={crumbHref(b.level)}>{b.label}</Link>
           </span>
         ))}
         <span className="text-muted-foreground">› theo {d.levelLabel.toLowerCase()}</span>

@@ -59,7 +59,7 @@ export default async function OpeningPage(props0: { searchParams: Promise<{ p?: 
         ))}
       </div>
       <nav aria-label="Trang con" className="flex gap-1 border-b border-border text-sm">
-        {tabs.map(([k, label]) => <Link key={k} href={href(k)} className={cn('-mb-px border-b-2 px-3 py-2', k === tab ? 'border-primary font-medium' : 'border-transparent text-muted-foreground')}>{label}</Link>)}
+        {tabs.map(([k, label]) => <Link key={k} href={href(k)} className={cn('-mb-px inline-flex min-h-11 items-center border-b-2 px-3', k === tab ? 'border-primary font-medium' : 'border-transparent text-muted-foreground')}>{label}</Link>)}
       </nav>
 
       {tab === 'readiness' && (!ready ? <EmptyState title="Không đọc được danh mục sẵn sàng" /> : (
@@ -74,7 +74,7 @@ export default async function OpeningPage(props0: { searchParams: Promise<{ p?: 
             ? <p className="rounded-md border border-success/40 bg-success/10 p-3 text-sm">Đủ điều kiện khai trương. Quản trị toàn chuỗi chuyển cơ sở sang Đang hoạt động ở trang Công ty, cơ sở.</p>
             : <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">Chưa chuyển sang hoạt động được: còn {ready.items.filter((i) => i.blocking).length} hạng mục bắt buộc chưa ký hoặc bằng chứng không còn đạt.</p>)}
           {ready.property.status !== 'SETUP' && <p className="text-sm text-muted-foreground">Cơ sở đã khai trương: danh mục chỉ để xem lại, không sửa được.</p>}
-          <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+          <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Hạng mục</th><th>Tự kiểm</th><th>Trạng thái</th><th>Ghi chú, người làm</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {[...ready.items].sort((a, b) => order(a.code) - order(b.code)).map((i) => (
@@ -102,7 +102,7 @@ export default async function OpeningPage(props0: { searchParams: Promise<{ p?: 
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           {ready.property.status === 'SETUP' && ready.canEdit && <ReadinessAdd pid={pid} today={today} />}
           <p className="text-xs text-muted-foreground">Giấy phép lấy từ kho hồ sơ pháp lý của cơ sở (còn hạn). Thử VietQR cần tài khoản nhận tiền của pháp nhân; thử PMS cần hạng phòng bán được, phòng, gói giá và tài khoản nhân viên.</p>
         </section>
@@ -122,7 +122,7 @@ export default async function OpeningPage(props0: { searchParams: Promise<{ p?: 
         <section className="space-y-3">
           {permAt('HR.PREOPENING', pid) && <HiringForm pid={pid} today={today} departments={hiring.rows.map((r) => r.department)} />}
           {hiring.rows.length === 0 ? <p className={ui.empty}>Chưa có kế hoạch tuyển dụng.</p> : (
-            <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+            <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bộ phận</th><th>Cần trước</th><th className="text-right">Cần</th><th className="text-right">Đã nhận việc</th><th className="text-right">Còn thiếu</th><th>Tình trạng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {hiring.rows.map((r) => (
@@ -137,7 +137,7 @@ export default async function OpeningPage(props0: { searchParams: Promise<{ p?: 
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
           <p className="text-xs text-muted-foreground">Bộ phận còn thiếu người khi còn {hiring.alertDays} ngày tới mốc được báo cho quản lý và nhân sự trong cảnh báo nhân sự hằng ngày.</p>
         </section>
@@ -151,7 +151,7 @@ function RampWeeks({ nights, rooms }: { nights: RampView['nights']; rooms: numbe
   const weeks: RampView['nights'][] = [];
   for (let i = 0; i < nights.length; i += 7) weeks.push(nights.slice(i, i + 7));
   return (
-    <table className="w-full max-w-2xl text-sm [&_td]:px-2 [&_th]:px-2">
+    <div className="overflow-x-auto max-w-2xl"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
       <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Tuần từ</th><th className="text-right">Trần mỗi đêm</th><th className="text-right">Bán cao nhất</th><th className="text-right">Đêm đã đủ trần</th></tr></thead>
       <tbody>
         {weeks.map((w) => {
@@ -169,6 +169,6 @@ function RampWeeks({ nights, rooms }: { nights: RampView['nights']; rooms: numbe
           );
         })}
       </tbody>
-    </table>
+    </table></div>
   );
 }

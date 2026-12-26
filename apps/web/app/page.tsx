@@ -145,7 +145,7 @@ export default async function Home() {
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       {on && <Badge variant="secondary">Đang chọn</Badge>}
                       {lag > 0 && <Badge variant="destructive">Trễ kiểm toán đêm {lag} ngày</Badge>}
-                      {lag > 0 && canNa && <Link href={`/night-audit?property=${p.id}`} className="text-xs font-medium text-destructive underline underline-offset-2">Chạy kiểm toán đêm</Link>}
+                      {lag > 0 && canNa && <Link href={`/night-audit?property=${p.id}`} className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-destructive underline underline-offset-4 hover:bg-muted">Chạy kiểm toán đêm</Link>}
                       {urgent > 0 && <Badge variant="warning">{urgent} việc khẩn</Badge>}
                     </div>
                   )}

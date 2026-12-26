@@ -71,7 +71,7 @@ export default async function SpaStatementPage(
               {Object.entries(t.tipsByMethod).map(([m, v]) => ` (${SPA_TIP_METHOD_LABEL[m as SpaTipMethod]}: ${vnd(v!)} ₫)`).join('')} · <b className="text-foreground">phải trả {vnd(payable(t))} ₫</b>
             </span>
           </div>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground">
               <tr><th className="py-1">Ngày</th><th>Giờ</th><th>Dịch vụ</th><th className="text-right">Giá khách trả</th><th className="text-right">Tỷ lệ</th><th className="text-right">Hoa hồng</th><th className="text-right">Tip</th><th>Ghi chú</th></tr>
             </thead>
@@ -89,7 +89,7 @@ export default async function SpaStatementPage(
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
       ))}
     </div>

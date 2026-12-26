@@ -53,7 +53,7 @@ export default async function ArPage(props0: { searchParams: Promise<SP> }) {
     <div className="space-y-4">
       <div className="print:hidden">
         <PageHeader title="Công nợ phải thu" description="Mỗi lần chuyển công nợ từ folio sang đối tác tạo một hoá đơn công nợ. Phiếu thu cấn trừ vào từng hoá đơn, toàn phần hoặc một phần." />
-        {(books || sales) && <Link href="/ar/dunning" className="text-sm text-primary underline underline-offset-4">Tuổi nợ theo pháp nhân, nhắc nợ, khoá tín dụng</Link>}
+        {(books || sales) && <Link href="/ar/dunning" className={`${ui.link} -ml-2`}>Tuổi nợ theo pháp nhân, nhắc nợ, khoá tín dụng</Link>}
       </div>
       <div className="print:hidden"><LinkTabs items={tabs.map(([k, label]) => ({ key: k, label, href: href(k) }))} active={tab} /></div>
       {tab === 'accounts' && <Accounts accounts={accounts} canEdit={books} canCreate={books || sales} />}
@@ -215,7 +215,7 @@ async function Transfer({ props, sp, canAddPartner }: { props: Property[]; sp: S
       <PropertyChips items={props} active={prop.id} href={(id) => `/ar?tab=transfer&property=${id}${all ? '&all=1' : ''}`} />
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <p className="text-muted-foreground">Folio còn nợ của khách {all ? 'đang ở' : `đến hạn trả phòng (ngày ${dmy(q.businessDate)})`}. Chọn đối tác nhận nợ rồi chuyển một lần nhiều folio; folio nào lỗi (vượt hạn mức…) sẽ báo riêng.</p>
-        <Link className="underline" href={`/ar?tab=transfer&property=${prop.id}${all ? '' : '&all=1'}`}>{all ? 'Chỉ khách đến hạn trả phòng' : 'Xem tất cả khách đang ở'}</Link>
+        <Link className={ui.link} href={`/ar?tab=transfer&property=${prop.id}${all ? '' : '&all=1'}`}>{all ? 'Chỉ khách đến hạn trả phòng' : 'Xem tất cả khách đang ở'}</Link>
       </div>
       {q.agents.length === 0 && (
         <Alert title="Chưa có đối tác công nợ nào">
@@ -276,7 +276,7 @@ async function Statement({ accounts, sp }: { accounts: ArAccount[]; sp: SP }) {
             {s.agent.address && <p className="text-sm text-muted-foreground">{s.agent.address}</p>}
             <p className="text-sm text-muted-foreground">Từ {dmy(s.from)} đến {dmy(s.to)}</p>
           </header>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5 font-medium">Ngày</th><th className="py-1.5 font-medium">Số</th><th className="py-1.5 font-medium">Diễn giải</th><th className="py-1.5 font-medium">Hạn</th><th className="py-1.5 text-right font-medium">Phát sinh</th><th className="py-1.5 text-right font-medium">Đã thu</th><th className="py-1.5 text-right font-medium">Số dư</th></tr></thead>
             <tbody>
               <tr className="border-t"><td colSpan={6} className="py-1.5 text-muted-foreground">Số dư đầu kỳ</td><td className="py-1.5 text-right"><Money value={s.opening} /></td></tr>
@@ -288,7 +288,7 @@ async function Statement({ accounts, sp }: { accounts: ArAccount[]; sp: SP }) {
               ))}
             </tbody>
             <tfoot className="border-t-2 font-medium"><tr><td colSpan={4} className="py-2">Cộng phát sinh, số dư cuối kỳ</td><td className="py-2 text-right"><Money value={s.totals.debit} /></td><td className="py-2 text-right"><Money value={s.totals.credit} /></td><td className="py-2 text-right"><Money value={s.closing} /></td></tr></tfoot>
-          </table>
+          </table></div>
           {s.closing.startsWith('-') && <p className="text-sm text-muted-foreground">Số dư âm: đối tác đã trả trước (tiền thu nhiều hơn hoá đơn trong sao kê).</p>}
           <div className="hidden print:block"><SignatureBlock roles={['Xác nhận của đối tác', 'Kế toán công nợ', 'Kế toán trưởng']} /></div>
         </article>

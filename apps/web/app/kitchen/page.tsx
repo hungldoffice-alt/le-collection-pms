@@ -9,6 +9,7 @@ import { AutoRefresh, Leftover, TicketCard } from './client';
 import { AutomationNotices } from '@/components/pms/automation-notices';
 import { socketTicket } from '../requests/actions';
 import { NewWorkAlert } from '@/components/pms/chime';
+import { ui } from '@/lib/ui';
 
 /** Màn hình bếp, bar (KDS): phiếu chưa xong theo khu chế biến, cũ nhất lên trước, tự làm mới. */
 export default async function KitchenPage(
@@ -47,8 +48,8 @@ export default async function KitchenPage(
         ))}
         {outlets.length > 1 && (
           <span className="ml-auto flex flex-wrap gap-2 text-sm">
-            <Link href={href({ outlet: '' })} className={cn('underline-offset-4', !outlet && 'font-semibold underline')}>Mọi điểm bán</Link>
-            {outlets.map((o) => <Link key={o.id} href={href({ outlet: o.id })} className={cn('underline-offset-4', outlet === o.id && 'font-semibold underline')}>{o.name}</Link>)}
+            <Link href={href({ outlet: '' })} aria-current={!outlet ? 'page' : undefined} className={ui.chip}>Mọi điểm bán</Link>
+            {outlets.map((o) => <Link key={o.id} href={href({ outlet: o.id })} aria-current={outlet === o.id ? 'page' : undefined} className={ui.chip}>{o.name}</Link>)}
           </span>
         )}
       </div>

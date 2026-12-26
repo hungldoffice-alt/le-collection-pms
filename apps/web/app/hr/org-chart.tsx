@@ -32,7 +32,7 @@ export function OrgChart({ org }: { org: OrgStructure }) {
         <section key={p.id} className="space-y-3 rounded-2xl border border-border bg-card p-4">
           <header className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-semibold">{p.name}</h2>
-            <Link href={`/hr?tab=staff&property=${p.id}`} className="text-sm text-muted-foreground tabular-nums underline-offset-2 hover:underline">{p.total} người · danh sách</Link>
+            <Link href={`/hr?tab=staff&property=${p.id}`} className={`${ui.link} -my-2 -mr-2 tabular-nums`}>{p.total} người · danh sách</Link>
           </header>
           <div className="rounded-xl bg-[#F3F1EC] p-3">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Quản lý cơ sở</div>
@@ -74,7 +74,7 @@ function People({ list, strong }: { list: OrgPerson[]; strong?: boolean }) {
     <ul className="space-y-0.5 text-sm">
       {list.map((e) => (
         <li key={e.id} className="flex flex-wrap items-baseline gap-x-2">
-          <Link href={`/hr/employees/${e.id}`} className={cn('underline-offset-2 hover:underline', strong && 'font-medium')}>{e.fullName}</Link>
+          <Link href={`/hr/employees/${e.id}`} className={cn('lc-row-link underline-offset-2 hover:underline', strong && 'font-medium')}>{e.fullName}</Link>
           <span className="text-xs text-muted-foreground">{e.position}</span>
           {e.status !== 'ACTIVE' && <Badge variant="outline">{e.status === 'ON_LEAVE' ? 'Nghỉ phép' : 'Tạm đình chỉ'}</Badge>}
         </li>

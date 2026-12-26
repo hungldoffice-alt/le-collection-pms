@@ -73,7 +73,7 @@ export default async function MarketingPage(
         <h2 className="font-medium">Chiến dịch</h2>
         {editable.length > 0 && <NewCampaign props={editable.map((p) => ({ id: p.id, name: p.name }))} chain={chain} />}
         {campaigns.length === 0 ? <p className={ui.empty}>Chưa có chiến dịch.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Mã</th><th>Tên</th><th>Phạm vi</th><th>Kênh</th><th>Thời gian</th><th className="text-right">Tổng chi</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {campaigns.map((c) => (
@@ -86,7 +86,7 @@ export default async function MarketingPage(
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>

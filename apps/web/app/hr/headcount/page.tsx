@@ -33,7 +33,7 @@ export default async function HeadcountPage(props0: { searchParams: Promise<{ p?
       </FilterForm>
       <section className="space-y-2">
         <h2 className="font-medium">Định biên</h2>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-muted-foreground"><tr><th className="py-1">Bộ phận</th><th className="text-right">Đang có</th><th>Định biên</th><th className="text-right">Vượt</th></tr></thead>
           <tbody>
             {rows.map((r) => (
@@ -45,14 +45,14 @@ export default async function HeadcountPage(props0: { searchParams: Promise<{ p?
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {edit && <NewBudget pid={pid} />}
       </section>
       <section className="space-y-2">
         <div className="flex items-center gap-3">
           <h2 className="font-medium">Cảnh báo {searchParams.all ? '' : 'chưa xử lý'}</h2>
           {edit && <ScanButton pid={pid} />}
-          <a className="text-sm text-primary underline-offset-2 hover:underline" href={`/hr/headcount?property=${pid}${searchParams.all ? '' : '&all=1'}`}>{searchParams.all ? 'Chỉ chưa xử lý' : 'Xem tất cả'}</a>
+          <a className={ui.link} href={`/hr/headcount?property=${pid}${searchParams.all ? '' : '&all=1'}`}>{searchParams.all ? 'Chỉ chưa xử lý' : 'Xem tất cả'}</a>
         </div>
         {alerts.length === 0 ? <p className={ui.empty}>Không có cảnh báo.</p> : (
           <ul className="space-y-1 text-sm">

@@ -22,10 +22,10 @@ export default async function TherapistsPage(props0: { searchParams: Promise<{ p
     <div className="max-w-3xl space-y-4">
       <PageHeader title="Kỹ thuật viên spa" description="Tỷ lệ hoa hồng trên giá khách trả. Hoa hồng chỉ ghi nhận khi lịch đã hoàn tất và đã thu đủ tiền hoặc đã ghi vào phòng khách đang ở; xem ở Báo cáo, mục Hoa hồng kỹ thuật viên spa." />
       {withSpa.length > 1 && <PropertyChips items={withSpa.map((x) => x.p)} active={sel.p.id} href={(id) => `/spa/therapists?property=${id}`} />}
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="text-left text-muted-foreground"><tr><th className="py-1">Kỹ thuật viên</th><th>Hoa hồng %</th><th>Đang làm</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>{sel.ts.map((t) => <TherapistRow key={t.id} t={t} />)}</tbody>
-      </table>
+      </table></div>
 
       <section className="space-y-2">
         <h2 className="font-semibold">Kỹ năng</h2>
@@ -36,10 +36,10 @@ export default async function TherapistsPage(props0: { searchParams: Promise<{ p
       <section className="space-y-2">
         <h2 className="font-semibold">Phòng trị liệu</h2>
         <p className="text-sm text-muted-foreground">Phòng 2 giường dùng cho liệu trình đôi (hai khách cùng giờ). Dịch vụ đánh dấu VIP chỉ xếp vào phòng VIP; dịch vụ thường xếp phòng thường trước.</p>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-muted-foreground"><tr><th className="py-1">Phòng</th><th>Loại</th><th>Số giường</th><th>VIP</th><th>Đang dùng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
           <tbody>{cat.resources.map((r) => <ResourceRow key={r.id} r={r} />)}</tbody>
-        </table>
+        </table></div>
       </section>
     </div>
   );

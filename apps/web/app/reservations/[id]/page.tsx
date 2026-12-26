@@ -1,4 +1,5 @@
 import { PREF_LABEL, fmtDateTime, type PrefCategory, codeLabel } from '@lc/shared';
+import { ui } from '@/lib/ui';
 
 /** Nhãn folio tiền phòng công ty / đại lý trả (máy chủ: folio/routing.ts OTA_COLLECT_LABEL) */
 const OTA_COLLECT_LABEL = 'OTA thu hộ';
@@ -139,7 +140,7 @@ export default async function ReservationDetail(
             <Item k="Nguồn">{codeLabel(r.channel)}</Item>
             {risk?.applicable && (
               <Item k="Rủi ro không đến">
-                <Link className={risk.tier === 'HIGH' ? 'text-destructive underline' : risk.tier === 'MEDIUM' ? 'text-warning underline' : 'underline'} href={`/no-show-risk?property=${r.property.id}`} title={risk.factors?.map((f) => `${f.label} (${f.points})`).join('\n')}>{risk.tierLabel} · {risk.score} điểm</Link>
+                <Link className={`${ui.rowLink} -my-1.5${risk.tier === 'HIGH' ? ' text-destructive' : risk.tier === 'MEDIUM' ? ' text-warning' : ''}`} href={`/no-show-risk?property=${r.property.id}`} title={risk.factors?.map((f) => `${f.label} (${f.points})`).join('\n')}>{risk.tierLabel} · {risk.score} điểm</Link>
                 {me && hasPermAt(me, 'FO.RES.RECONFIRM', r.property.id) && <div className="mt-1"><ReconfirmButtons id={r.id} status={risk.reconfirmStatus ?? null} /></div>}
               </Item>
             )}
@@ -150,20 +151,20 @@ export default async function ReservationDetail(
             <Item k="Tiền phòng"><OtaCollectToggle resId={r.id} value={!!r.otaCollect} editable={r.actions.edit} /></Item>
             {!r.noPost && <Item k="Hạn mức ghi nợ"><RoomChargeLimit resId={r.id} value={r.roomChargeLimit ?? null} editable={r.actions.edit} /></Item>}
             {r.agent && <Item k="Đối tác">{r.agent.name}{r.contract && ` · HĐ ${r.contract.code}`}</Item>}
-            {r.event && <Item k="Sự kiện"><Link className="underline" href={`/mice/${r.event.id}`}>{r.event.name}</Link></Item>}
+            {r.event && <Item k="Sự kiện"><Link className={`${ui.rowLink} -my-1.5`} href={`/mice/${r.event.id}`}>{r.event.name}</Link></Item>}
             <Item k="Tạo lúc">{fmtDateTime(r.createdAt)}{r.createdBy && ` · ${r.createdBy}`}</Item>
           </dl>
         </section>
         <section className="rounded-xl border bg-card p-4">
-          <h2 className="mb-2 flex items-center justify-between gap-2 font-medium">Khách<Link className="text-xs font-normal text-primary underline-offset-2 hover:underline" href={`/guests/${r.guest.id}`}>Hồ sơ khách</Link></h2>
+          <h2 className="mb-2 flex items-center justify-between gap-2 font-medium">Khách<Link className={`${ui.link} -my-2.5 -mr-2`} href={`/guests/${r.guest.id}`}>Hồ sơ khách</Link></h2>
           <dl className="divide-y">
             <Item k="Họ tên">{r.guest.fullName}</Item>
-            <Item k="Điện thoại">{r.guest.phone ? <a className="underline" href={`tel:${r.guest.phone}`}>{r.guest.phone}</a> : '–'}</Item>
+            <Item k="Điện thoại">{r.guest.phone ? <a className={`${ui.rowLink} -my-1.5`} href={`tel:${r.guest.phone}`}>{r.guest.phone}</a> : '–'}</Item>
             <Item k="Email"><span className="break-all">{r.guest.email ?? '–'}</span></Item>
             <Item k="Quốc tịch">{r.guest.nationality ?? '–'}</Item>
             <Item k="Đã ở trong chuỗi">{r.guest.history && r.guest.history.stays > 0 ? <>{r.guest.history.stays} lần, {r.guest.history.nights} đêm{r.guest.history.properties > 1 ? ` tại ${r.guest.history.properties} cơ sở` : ''}, chi tiêu <Money value={r.guest.history.lifetimeSpend} />{r.guest.history.lastStay && <span className="text-muted-foreground"> · gần nhất {dmy(r.guest.history.lastStay.checkOut)} ({r.guest.history.lastStay.property})</span>}</> : 'Khách mới'}</Item>
-            {r.guest.history?.suggestedTier && (r.guest.vip ?? '') < r.guest.history.suggestedTier && <Item k="Hạng gợi ý"><Link className="underline" href={`/guests/${r.guest.id}`}>{r.guest.history.suggestedTier}</Link><span className="text-muted-foreground"> · {r.guest.history.tierReason}</span></Item>}
-            <Item k="Giấy tờ">{r.guest.hasIdDocument ? 'Đã có' : <Link className="underline" href={`/residence?property=${r.property.id}`}>Chưa khai báo lưu trú</Link>}</Item>
+            {r.guest.history?.suggestedTier && (r.guest.vip ?? '') < r.guest.history.suggestedTier && <Item k="Hạng gợi ý"><Link className={`${ui.rowLink} -my-1.5`} href={`/guests/${r.guest.id}`}>{r.guest.history.suggestedTier}</Link><span className="text-muted-foreground"> · {r.guest.history.tierReason}</span></Item>}
+            <Item k="Giấy tờ">{r.guest.hasIdDocument ? 'Đã có' : <Link className={`${ui.rowLink} -my-1.5`} href={`/residence?property=${r.property.id}`}>Chưa khai báo lưu trú</Link>}</Item>
           </dl>
           {!['CANCELLED', 'NO_SHOW', 'WAITLIST'].includes(r.status) && <div className="mt-2"><OccupantSheetButton resId={r.id} propertyId={r.property.id} /></div>}
           {r.guest.history?.allergies?.length ? <div className="mt-3 border-t pt-3"><AllergyBadges items={r.guest.history.allergies} /></div> : null}

@@ -18,7 +18,7 @@ export default async function ShadowRunsPage() {
     <div className="max-w-5xl space-y-5">
       <PageHeader title="Chạy song song" description="Trước khi thay bộ tính giá hoặc bộ tách dòng thuế, bản mới chạy song song trên dữ liệu thật (bật bằng SHADOW_RUN_ENGINES). Khách và nhân viên luôn nhận kết quả của bộ đang dùng; chỉ chênh lệch được ghi lại ở đây." />
       {s.engines.length ? (
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bộ tính</th><th>Trạng thái</th><th className="text-right">Khớp</th><th className="text-right">Lệch</th><th className="text-right">Lỗi</th><th className="text-right">Đã lưu</th><th>Lệch gần nhất</th></tr></thead>
           <tbody>
             {s.engines.map((e) => (
@@ -33,7 +33,7 @@ export default async function ShadowRunsPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       ) : <p className={ui.empty}>Chưa có bộ tính mới nào được đăng ký chạy song song.</p>}
       {s.recent.length > 0 && (
         <section className="space-y-2">

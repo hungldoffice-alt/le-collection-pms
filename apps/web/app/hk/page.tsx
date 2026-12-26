@@ -16,6 +16,7 @@ import { cookies } from 'next/headers';
 import type { HkStaff } from '@/lib/api';
 import { HkDesk } from './desk';
 import { HK_VIEW_COOKIE } from './desk-prefs';
+import { ui } from '@/lib/ui';
 
 /**
  * Buồng phòng. Điện thoại, máy tính bảng dọc (dưới 1024px): phòng cần dọn xếp theo ưu tiên, bấm một chạm để đổi trạng thái.
@@ -93,10 +94,10 @@ export default async function HkPage(
       {(asked > 0 || filter) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {asked > 0 && <Link href={tile('REQUEST')} aria-pressed={filter === 'REQUEST'} className={cn('inline-flex h-11 items-center rounded-full border px-4', filter === 'REQUEST' ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')}>Khách yêu cầu: {asked} phòng</Link>}
-          {filter && <Link href={`/hk?${new URLSearchParams({ property: pid, ...(onlyMine ? {} : { all: '1' }) })}`} className="text-muted-foreground underline underline-offset-4">Bỏ lọc</Link>}
+          {filter && <Link href={`/hk?${new URLSearchParams({ property: pid, ...(onlyMine ? {} : { all: '1' }) })}`} className={ui.link}>Bỏ lọc</Link>}
         </div>
       )}
-      {shown.length === 0 && filter ? <EmptyState title="Không có phòng nào ở mục này" /> : board.rooms.length === 0 ? <EmptyState title={onlyMine ? 'Hôm nay chưa có phòng nào giao cho bạn' : 'Không có phòng cần xử lý'} description={onlyMine ? 'Xem tất cả phòng để nhận thêm việc, hoặc báo trưởng bộ phận phân công.' : undefined} /> : (
+      {shown.length === 0 && filter ? <EmptyState title="Không có phòng nào ở mục này" /> : board.rooms.length === 0 ? <EmptyState title={onlyMine ? 'Hôm nay chưa có phòng nào giao cho bạn' : 'Không có phòng cần xử lý'} description={onlyMine ? 'Xem tất cả phòng để nhận thêm việc, hoặc báo trưởng bộ phận phân công.' : undefined} action={onlyMine ? <Link href={`/hk?property=${pid}&all=1`} className={ui.ghost}>Xem tất cả phòng</Link> : undefined} /> : (
         <ul className="space-y-3">
           {shown.map((r) => <RoomCard key={r.id} r={r} canInspect={canInspect} propertyId={pid} canLost={canLost} canCheck={canCheck} precleanMode={board.precleanMode} />)}
         </ul>

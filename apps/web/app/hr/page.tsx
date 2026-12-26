@@ -17,6 +17,7 @@ import { AttendanceDialog, CompDialog, LeaveActions, LeaveDialog, LockButton, Ro
 import { money } from '@/lib/format';
 import { ClockPolicyForm, OtRow } from './overtime-client';
 import { SopTab } from './sop';
+import { ui } from '@/lib/ui';
 
 const TABS = [
   ['roster', 'Lịch ca'],
@@ -47,7 +48,7 @@ export default async function HrPage(props0: { searchParams: Promise<SP> }) {
   const roleAt = (roles: string[], pid: string) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid)));
   const allowed = props.filter((p) => roleAt(['MANAGER', 'ACCOUNTANT', 'HR', 'VIEWER'], p.id));
   const pid = allowed.some((p) => p.id === sp.property) ? sp.property! : allowed[0]?.id;
-  if (!pid) return <EmptyState title="Bạn không có quyền nhân sự" description="Xem lịch ca và xin nghỉ của bạn ở mục Của tôi." action={<Link className="underline" href="/me">Mở Của tôi</Link>} />;
+  if (!pid) return <EmptyState title="Bạn không có quyền nhân sự" description="Xem lịch ca và xin nghỉ của bạn ở mục Của tôi." action={<Link className={ui.ghost} href="/me">Mở Của tôi</Link>} />;
   const canEdit = roleAt(['MANAGER', 'HR'], pid);
   const isManager = roleAt(['MANAGER'], pid);
   // 14/12: nhân sự văn phòng điều hành chỉ người có quyền hồ sơ nhân viên toàn chuỗi thêm, sửa (máy chủ kiểm lại)

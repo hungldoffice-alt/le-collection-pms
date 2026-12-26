@@ -42,7 +42,7 @@ export default async function MetaSearchPage(props0: { searchParams: Promise<{ f
       <section className="space-y-2">
         <h2 className="font-medium">Hiệu quả theo kênh</h2>
         {rep.rows.length === 0 ? <p className={ui.empty}>Chưa có đặt phòng, chi phí hay cài đặt meta-search trong kỳ.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th>Kênh</th><th className="text-right">Lượt bấm</th><th className="text-right">Đặt phòng</th><th className="text-right">Đêm phòng</th><th className="text-right">Doanh thu phòng</th><th className="text-right">Chi phí</th><th className="text-right">Chi phí / doanh thu</th><th className="text-right">Chi phí / đặt phòng</th><th className="text-right">Tỷ lệ đặt</th></tr></thead>
             <tbody>
               {rep.rows.map((r) => (
@@ -60,7 +60,7 @@ export default async function MetaSearchPage(props0: { searchParams: Promise<{ f
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
         <p className="text-sm text-muted-foreground">
           Toàn bộ meta-search: chi phí {money(rep.total.cost)} trên doanh thu {money(rep.total.revenue)}{rep.total.costRatioPct !== null ? ` (${rep.total.costRatioPct}%)` : ''}. Cùng kỳ, hoa hồng OTA {b.otaCommissionPct !== null ? `${b.otaCommissionPct}% doanh thu (${money(b.otaCommission)} trên ${money(b.otaGross)})` : 'chưa có số'}; đặt trực tiếp khác {b.directBookings} đặt phòng, {money(b.directGross)}.

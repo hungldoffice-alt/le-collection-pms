@@ -74,7 +74,7 @@ export default async function WorkingCapitalPage(props: { searchParams: Promise<
       <PageHeader
         title="Vốn lưu động"
         description={`Tính từ sổ cái đến ${fmtDate(v.today)}: DSO = phải thu bình quân ÷ doanh thu gồm VAT, DIO = tồn kho bình quân ÷ giá trị xuất kho, DPO = phải trả bình quân ÷ giá trị mua vào, CCC = DSO + DIO − DPO (đơn vị: ngày).`}
-        actions={<span className="inline-flex gap-2 text-sm">{['6', '12', '24'].map((n) => <Link key={n} href={`?months=${n}`} className={n === months ? 'font-medium' : 'text-muted-foreground underline'}>{n} tháng</Link>)}</span>}
+        actions={<span className="inline-flex flex-wrap gap-2">{['6', '12', '24'].map((n) => <Link key={n} href={`?months=${n}`} aria-current={n === months ? 'page' : undefined} className={ui.chip}>{n} tháng</Link>)}</span>}
       />
       {head && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

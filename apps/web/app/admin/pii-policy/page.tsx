@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { cn } from '@/lib/utils';
 import { ROLE_ORDER } from '../labels';
+import { ui } from '@/lib/ui';
 
 const TABS = [
   ['positions', 'Theo chức danh'],
@@ -31,7 +32,7 @@ export default async function PiiPolicyPage(props: { searchParams: Promise<{ tab
   const me = await api<Me>('/auth/me');
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   if (!isAdmin && !me.perms?.some((p) => p.codes.includes('SYS.USER')) && !me.roles.some((r) => r.role === 'MANAGER'))
-    return <EmptyState title="Bạn chưa được cấp quyền xem chính sách này" description="Trang dành cho quản lý và quản trị hệ thống." action={<Link className="underline" href="/">Về trang chủ</Link>} />;
+    return <EmptyState title="Bạn chưa được cấp quyền xem chính sách này" description="Trang dành cho quản lý và quản trị hệ thống." action={<Link className={ui.ghost} href="/">Về trang chủ</Link>} />;
   const positions = (await api<PositionRow[]>('/positions').catch(() => [] as PositionRow[])).filter((p) => p.isActive);
   const tab: Tab = (TABS.some(([k]) => k === sp.tab) ? sp.tab : 'positions') as Tab;
 
@@ -73,7 +74,7 @@ export default async function PiiPolicyPage(props: { searchParams: Promise<{ tab
 
       {tab === 'positions' &&
         (rows.length === 0 ? (
-          <EmptyState title="Chưa có chức danh" description="Nạp chức danh mẫu ở trang Chức danh, phân quyền. Tài khoản gán vai trò trực tiếp xem ở tab Theo vai trò hệ thống." />
+          <EmptyState title="Chưa có chức danh" description="Nạp chức danh mẫu ở trang Chức danh, phân quyền. Tài khoản gán vai trò trực tiếp xem ở tab Theo vai trò hệ thống." action={<Link className={ui.ghost} href="/admin/positions">Mở Chức danh, phân quyền</Link>} />
         ) : (
           <AccessTable
             first="Chức danh"
@@ -165,7 +166,7 @@ function Screens() {
       {PII_SURFACES.map((s) => (
         <div key={s.key} className="rounded-2xl border bg-card p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Link href={s.href} className="font-medium underline-offset-2 hover:underline">{s.screen}</Link>
+            <Link href={s.href} className="lc-row-link font-medium underline-offset-2 hover:underline">{s.screen}</Link>
             <Cell view={s.base} />
             {s.revealPerm && <Cell view="REVEAL" />}
           </div>
@@ -175,7 +176,7 @@ function Screens() {
             <span>Mở được: {s.roles.map((r) => ROLE_LABELS[r]).join(', ')}{s.openPerm ? ` (cần quyền ${s.openPerm})` : ''}</span>
             {s.revealPerm && <span>Bấm xem đủ: quyền {s.revealPerm}</span>}
             {s.exportPerm && <span>Xuất file: quyền {s.exportPerm}</span>}
-            {s.audit && <Link className="underline" href={`/admin/audit?action=${s.audit}`}>Nhật ký {s.audit}</Link>}
+            {s.audit && <Link className={`${ui.link} -ml-2`} href={`/admin/audit?action=${s.audit}`}>Nhật ký {s.audit}</Link>}
           </div>
         </div>
       ))}

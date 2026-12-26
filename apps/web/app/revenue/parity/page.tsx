@@ -60,7 +60,7 @@ export default async function ParityPage(props0: { searchParams: Promise<{ prope
       <section className="space-y-2">
         <h2 className="font-medium">Cảnh báo đang mở</h2>
         {alerts.length === 0 ? <p className={ui.empty}>Không có đêm nào web đắt hơn OTA.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đêm</th><th>Hạng</th><th>Kênh</th><th className="text-right">Giá web</th><th className="text-right">Giá OTA</th><th className="text-right">Web đắt hơn</th><th>Xử lý</th></tr></thead>
             <tbody>
               {alerts.map((a) => (
@@ -75,7 +75,7 @@ export default async function ParityPage(props0: { searchParams: Promise<{ prope
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
 

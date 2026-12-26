@@ -139,7 +139,7 @@ function ModuleSection({ mod, stats, withProp }: { mod: NavModule; stats?: Works
           {mod.label}
         </h2>
         {wsHome && (
-          <Link href={withProp(wsHome.href)} className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-primary hover:underline">
+          <Link href={withProp(wsHome.href)} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline">
             Xem chi tiết hôm nay <ChevronRight className="size-4" />
           </Link>
         )}

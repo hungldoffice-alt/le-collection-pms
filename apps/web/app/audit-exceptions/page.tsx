@@ -24,7 +24,7 @@ export default async function AuditExceptionsPage(props0: { searchParams: Promis
       <PageHeader title="Ngoại lệ kiểm soát" description="Ngay sau mỗi kiểm toán đêm, hệ thống tự tìm: phòng có khách giá 0 không gắn Nội bộ / chủ ở / bất khả kháng; khách trả phòng quá 24 giờ còn số dư folio; cùng một người giảm trừ, hoàn tiền nhiều lần dưới ngưỡng duyệt hoặc giảm giá bill sát mức tối đa. Người bị nêu tên không tự giải trình được." />
       <FilterForm className="flex items-center gap-2 text-sm">
         <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
-        <a className="text-primary underline-offset-2 hover:underline" href={`/audit-exceptions?property=${pid}${searchParams.all ? '' : '&all=1'}`}>{searchParams.all ? 'Chỉ đang mở' : 'Xem cả đã giải trình'}</a>
+        <a className={ui.link} href={`/audit-exceptions?property=${pid}${searchParams.all ? '' : '&all=1'}`}>{searchParams.all ? 'Chỉ đang mở' : 'Xem cả đã giải trình'}</a>
       </FilterForm>
       {rows.length === 0 ? <p className={ui.empty}>Không có ngoại lệ {searchParams.all ? '' : 'đang mở'}.</p> : (
         <div className="overflow-x-auto">

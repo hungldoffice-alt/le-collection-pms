@@ -29,10 +29,10 @@ export default async function ReorderPage(props0: { searchParams: Promise<{ p?: 
       <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
         <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <label className="flex items-center gap-1"><input type="checkbox" name="all" value="1" defaultChecked={all} /> Hiện cả hàng còn đủ</label>
-        <a href={`/inventory/rebalance?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Hàng cơ sở cùng cụm chuyển được</a>
+        <a href={`/inventory/rebalance?property=${pid}`} className={ui.link}>Hàng cơ sở cùng cụm chuyển được</a>
       </FilterForm>
       {rep.items.length === 0 ? <p className={ui.empty}>Không có mặt hàng nào dưới điểm đặt hàng.</p> : (
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-muted-foreground"><tr><th className="py-1">Mặt hàng</th><th className="text-right">Ngày đi đường</th><th>Cách tính</th><th className="text-right">Tồn</th><th className="text-right">Đang về</th><th className="text-right">Điểm đặt</th><th className="text-right">Đề xuất đặt</th></tr></thead>
           <tbody>
             {rep.items.map((r) => (
@@ -47,7 +47,7 @@ export default async function ReorderPage(props0: { searchParams: Promise<{ p?: 
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       <section className="space-y-2">
         <h2 className="font-medium">Mùa đệm tồn kho</h2>

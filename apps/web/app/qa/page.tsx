@@ -78,7 +78,7 @@ export default async function QaPage(props0: { searchParams: Promise<{ property?
           <ul className="divide-y text-sm">
             {audits.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                <Link className="underline" href={`/qa/${a.id}`}>{fmtDate(a.auditDate)} · {a.template}</Link>
+                <Link className={`${ui.rowLink} -my-1.5`} href={`/qa/${a.id}`}>{fmtDate(a.auditDate)} · {a.template}</Link>
                 <span className="text-muted-foreground">{a.auditor} · {a.status === 'DRAFT' ? 'nháp' : <span className={cn('font-medium', a.score !== null && a.score < ov.threshold ? 'text-destructive' : 'text-foreground')}>{a.score} điểm</span>} · {a.capas} phiếu</span>
               </li>
             ))}

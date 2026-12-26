@@ -110,7 +110,7 @@ export function FolioPanel({ folioId, resId, label, adjustment = null, open: isO
             )
           ) : (
             <>
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <tbody>
                   {f.lines.map((l) => {
                     const can = isOpen && !locked && (canVoid || canMove) && l.type === 'CHARGE' && !l.cancelled;
@@ -136,7 +136,7 @@ export function FolioPanel({ folioId, resId, label, adjustment = null, open: isO
                   })}
                   {f.lines.length + f.payments.length === 0 && <tr><td colSpan={4} className="py-2 text-sm text-muted-foreground">Chưa có phát sinh. Tiền phòng ghi mỗi đêm khi chạy kiểm toán đêm.</td></tr>}
                 </tbody>
-              </table>
+              </table></div>
               {sel.size > 0 && (
                 <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
                   <span className="w-full text-sm text-foreground">Đã chọn {sel.size} dòng</span>

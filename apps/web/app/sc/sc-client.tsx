@@ -345,7 +345,7 @@ export function WeightsForm({ propertyId, rows }: { propertyId: string; rows: { 
   if (!rows.length) return <p className={ui.empty}>Chưa có nhân viên nào nên chưa có bộ phận.</p>;
   return (
     <div className="space-y-2 text-sm">
-      <table className="text-sm">
+      <div className="overflow-x-auto"><table className="text-sm">
         <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 pr-6">Bộ phận</th><th className="text-right">Trọng số</th></tr></thead>
         <tbody>
           {rows.map((r) => (
@@ -355,7 +355,7 @@ export function WeightsForm({ propertyId, rows }: { propertyId: string; rows: { 
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <GuardButton className={primary} disabled={pending} missing={[!!invalid]} onClick={() => start(async () => {
         const r = await saveWeights(propertyId, rows.map((x) => ({ department: x.department, weightBp: bp(vals[x.department]) })));
         setErr(r.error ?? '');

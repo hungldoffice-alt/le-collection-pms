@@ -3,7 +3,7 @@ import { FilterForm } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { IC_SERVICE_LABEL, IC_SERVICE_UNIT, fmtDate, type IcService } from '@lc/shared';
-import { PageHeader } from '@/components/pms/layout';
+import { EmptyState, PageHeader } from '@/components/pms/layout';
 import type { Property } from '@/lib/api';
 import { money } from '@/lib/format';
 import { api, ApiError } from '@/lib/server-api';
@@ -44,6 +44,7 @@ export default async function IntercompanyPage(
   const name = (id: string) => props.find((p) => p.id === id)?.name ?? id;
   const opened = searchParams.open ? await api<Detail>(`/intercompany/invoices/${searchParams.open}`).catch(() => null) : null;
   const opts = props.map((p) => ({ id: p.id, name: p.name }));
+  const started = rates.length > 0 || invoices.length > 0;
   return (
     <div className="max-w-6xl space-y-6">
       <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0"><ChevronLeft className="size-4" /> Kế toán</Link>
@@ -54,8 +55,10 @@ export default async function IntercompanyPage(
 
       <section className="space-y-2">
         <h2 className="font-medium">Giá nội bộ</h2>
-        {rates.length === 0 ? <p className={ui.empty}>Chưa có giá nội bộ. Thêm giá trước khi lập hoá đơn.</p> : (
-          <table className="w-full text-sm">
+        {rates.length === 0 ? (
+          <EmptyState title="Chưa có giá nội bộ" description="Thêm đơn giá nội bộ trước, rồi mới lập được hoá đơn theo kỳ." action={<AddSheet label="Thêm đơn giá nội bộ" variant="primary"><RateForm props={opts} linen={linen.filter((l) => l.isActive)} today={today} /></AddSheet>} />
+        ) : (
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở cung cấp</th><th>Dịch vụ</th><th className="text-right">Đơn giá</th><th>Bộ phận bên nhận</th><th>Hiệu lực từ</th><th>Người nhập</th></tr></thead>
             <tbody>
               {rates.map((r) => (
@@ -69,20 +72,24 @@ export default async function IntercompanyPage(
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
-        <AddSheet label="Thêm đơn giá nội bộ"><RateForm props={opts} linen={linen.filter((l) => l.isActive)} today={today} /></AddSheet>
+        {rates.length > 0 && <AddSheet label="Thêm đơn giá nội bộ"><RateForm props={opts} linen={linen.filter((l) => l.isActive)} today={today} /></AddSheet>}
       </section>
 
+      {/* Chưa có giá và chưa có hoá đơn nào thì chỉ hiện một việc: thêm đơn giá (rà giao diện 26/12, C7) */}
+      {started && (
       <section className="space-y-2">
         <h2 className="font-medium">Lập hoá đơn theo kỳ</h2>
         <GenerateForm props={opts} from={from} to={to} />
       </section>
+      )}
 
+      {started && (
       <section className="space-y-2">
         <h2 className="font-medium">Hoá đơn nội bộ</h2>
         {invoices.length === 0 ? <p className={ui.empty}>Chưa có hoá đơn nội bộ.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số</th><th>Cung cấp → Nhận</th><th>Kỳ</th><th className="text-right">Tổng</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {invoices.map((i) => (
@@ -96,22 +103,23 @@ export default async function IntercompanyPage(
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
         {opened && (
           <div className="rounded-lg border border-border p-3 text-sm">
             <div className="mb-2 font-medium">{opened.invoiceNo} · {STATUS[opened.status]} · {opened.sources} chứng từ gốc{opened.voucherNo ? ` · chứng từ sổ ${opened.voucherNo}` : ''}{opened.reversalVoucherNo ? ` · đảo ${opened.reversalVoucherNo}` : ''}</div>
-            <table className="w-full">
+            <div className="overflow-x-auto"><table className="w-full">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Nội dung</th><th className="text-right">Số lượng</th><th className="text-right">Đơn giá</th><th className="text-right">Thành tiền</th><th>Bộ phận bên nhận</th></tr></thead>
               <tbody>
                 {opened.lines.map((l) => (
                   <tr key={l.id} className="border-t border-border"><td className="py-1">{l.description}</td><td className="text-right tabular-nums">{l.quantity} {IC_SERVICE_UNIT[l.service]}</td><td className="text-right tabular-nums">{money(l.unitPrice)}</td><td className="text-right tabular-nums">{money(l.amount)}</td><td>{l.receiverDept}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </section>
+      )}
 
       <section className="space-y-2">
         <h2 className="font-medium">Đối chiếu nội bộ theo sổ cái</h2>
@@ -123,14 +131,14 @@ export default async function IntercompanyPage(
           Doanh thu nội bộ {money(matrix.icRevenue)}, chi phí nội bộ {money(matrix.icCost)}{matrix.imbalance !== '0' ? `: lệch ${money(matrix.imbalance)}, kiểm tra chứng từ nội bộ ghi một bên` : ': khớp hai bên'}.
         </p>
         {matrix.rows.length > 0 && (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th className="text-right">Doanh thu nội bộ (511)</th><th className="text-right">Chi phí nội bộ (632)</th><th className="text-right">Chênh</th></tr></thead>
             <tbody>
               {matrix.rows.map((r) => (
                 <tr key={r.propertyId} className="border-t border-border"><td className="py-1">{r.name}</td><td className="text-right tabular-nums">{money(r.icRevenue)}</td><td className="text-right tabular-nums">{money(r.icCost)}</td><td className="text-right tabular-nums">{money(r.net)}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>

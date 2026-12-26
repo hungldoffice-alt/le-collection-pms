@@ -66,7 +66,7 @@ export default async function WaterTracePage(
         <section className="space-y-3">
           {canLog && <AddSheet label="Ghi nhật ký xử lý nước"><TreatmentLogForm pid={pid} today={today} limits={logs.limits} operator={me.fullName || me.username} /></AddSheet>}
           {logs.rows.length === 0 ? <p className={ui.empty}>Chưa có nhật ký trong 30 ngày qua. Lô chạy vào ngày không có nhật ký đạt sẽ không kết luận đạt được.</p> : (
-            <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+            <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Ca</th><th>Người vận hành</th><th className="text-right">TDS cấp</th><th className="text-right">TDS sau RO</th><th className="text-right">Áp RO</th><th>UV</th><th className="text-right">Ozone</th><th>Kết quả</th></tr></thead>
               <tbody>
                 {logs.rows.map((r) => (
@@ -81,7 +81,7 @@ export default async function WaterTracePage(
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
       )}
@@ -98,7 +98,7 @@ export default async function WaterTracePage(
               <div className="font-medium">Lô vật tư {lotHit.lotNo}: {lotHit.batches.length ? `đã vào ${lotHit.batches.length} mẻ nước` : 'chưa vào mẻ nước nào'}</div>
               {lotHit.batches.map((b) => (
                 <div key={b.id} className="mt-1 border-t border-border pt-1">
-                  <Link className="underline" href={href('trace', `&batch=${b.id}`)}>{b.batchNo}</Link> · {fmtDate(b.runDate)} · {b.itemName}{b.recalledAt && <Badge variant="destructive" className="ml-2">Đã thu hồi</Badge>}
+                  <Link className={ui.rowLink} href={href('trace', `&batch=${b.id}`)}>{b.batchNo}</Link> · {fmtDate(b.runDate)} · {b.itemName}{b.recalledAt && <Badge variant="destructive" className="ml-2">Đã thu hồi</Badge>}
                   <div className="text-xs text-muted-foreground">{b.recipients.length ? b.recipients.map((x) => `${x.label} (${x.deliveredQty})`).join(', ') : 'Chưa giao cho ai'}</div>
                 </div>
               ))}
@@ -140,10 +140,10 @@ export default async function WaterTracePage(
                 <div className="space-y-2">
                   <h3 className="font-medium">Xuôi dòng</h3>
                   {trace.downstream.recipients.length === 0 ? <p className="text-muted-foreground">Chưa giao cho nơi nào</p> : (
-                    <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+                    <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                       <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Nơi nhận</th><th className="text-right">Số lượng</th><th>Giao từ ngày</th><th>Đến ngày</th></tr></thead>
                       <tbody>{trace.downstream.recipients.map((x) => <tr key={x.accountId} className="border-t border-border"><td className="py-1">{x.label}</td><td className="text-right tabular-nums">{x.deliveredQty.toLocaleString('vi-VN')}</td><td>{fmtDate(x.firstDeliveredOn)}</td><td>{fmtDate(x.lastDeliveredOn)}</td></tr>)}</tbody>
-                    </table>
+                    </table></div>
                   )}
                 </div>
               </div>
@@ -152,7 +152,7 @@ export default async function WaterTracePage(
           <div>
             <h2 className="mb-1 font-medium">Lô nước 90 ngày gần đây</h2>
             {water.length === 0 ? <p className={ui.empty}>Chưa có lô nước nào.</p> : (
-              <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+              <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số lô</th><th>Ngày chạy</th><th>Sản phẩm</th><th className="text-right">Thành phẩm</th><th className="text-right">Đã giao</th><th>Kiểm nghiệm</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
                   {water.map((b) => (
@@ -165,7 +165,7 @@ export default async function WaterTracePage(
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </div>
         </section>
@@ -184,7 +184,7 @@ export default async function WaterTracePage(
                   <span className="text-muted-foreground">{r.classLabel}</span>
                 </div>
                 <div className="text-xs text-muted-foreground">{r.reason} · {r.initiatedBy} lúc {fmtDateTime(r.initiatedAt)} · khoá {r.quarantinedQty.toLocaleString('vi-VN')} ở xưởng · đã giao {r.dispatchedQty.toLocaleString('vi-VN')} · mã băm danh sách {r.manifestSha256.slice(0, 12)}</div>
-                <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+                <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                   <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Nơi nhận</th><th className="text-right">Đã nhận</th><th className="text-right">Thu về</th><th>Kết quả</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                   <tbody>
                     {r.lines.map((l) => {
@@ -200,7 +200,7 @@ export default async function WaterTracePage(
                       );
                     })}
                   </tbody>
-                </table>
+                </table></div>
                 {r.status === 'OPEN' && plantEdit && <CloseRecall pid={pid} id={r.id} recallNo={r.recallNo} />}
                 {r.status === 'CLOSED' && <div className="text-xs text-muted-foreground">Đóng bởi {r.closedBy}{r.closedAt && ` lúc ${fmtDateTime(r.closedAt)}`}: {r.closeNote}</div>}
               </div>

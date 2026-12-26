@@ -45,13 +45,13 @@ export default async function ContractWholesalePage(
           <div className="rounded-lg bg-muted p-3"><div className="text-xs text-muted-foreground">Bậc đạt</div><div className="text-2xl font-semibold">{p.tier ? `${p.tier.rebateBp / 100}%` : 'Chưa đạt'}</div>{p.next && <div className="text-xs text-muted-foreground">còn {p.toNext} phòng-đêm tới bậc {p.next.rebateBp / 100}%</div>}</div>
           <div className="rounded-lg bg-muted p-3"><div className="text-xs text-muted-foreground">Thưởng phải trả / đã trích</div><div className="text-lg font-semibold"><Money value={p.rebate} /> / <Money value={p.accrued} /></div></div>
         </div>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Tháng</th><th className="text-right">Phòng-đêm</th><th className="text-right">Doanh thu phòng thuần</th></tr></thead>
           <tbody>
             {p.months.map((m) => <tr key={m.month} className="border-t border-border"><td className="py-1.5">{mmYYYY(m.month)}</td><td className="text-right tabular-nums">{m.roomNights}</td><td className="text-right"><Money value={m.net} /></td></tr>)}
             {p.months.length === 0 && <tr><td colSpan={3} className="py-2 text-muted-foreground">Chưa có đêm nào qua kiểm toán đêm.</td></tr>}
           </tbody>
-        </table>
+        </table></div>
         <p className="text-xs text-muted-foreground">Chỉ tính đêm đã ghi tiền phòng qua kiểm toán đêm của đặt phòng theo hợp đồng này; đêm miễn phí (FOC) và phần gói ăn sáng không tính.</p>
       </section>
       <section className="space-y-2">
@@ -59,7 +59,7 @@ export default async function ContractWholesalePage(
           <h2 className="font-medium">Trích trước thưởng (Nợ 521 / Có 3388)</h2>
           {has('ACCOUNTANT', 'MANAGER') && c.tiers.length > 0 && <AccrueButton id={c.id} period={period} label={`Trích đến hết ${mmYYYY(period)}`} />}
         </div>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Kỳ</th><th className="text-right">Phòng-đêm luỹ kế</th><th className="text-right">Tỷ lệ</th><th className="text-right">Thưởng luỹ kế</th><th className="text-right">Ghi kỳ này</th><th>Người trích</th></tr></thead>
           <tbody>
             {p.accruals.map((a) => (
@@ -74,7 +74,7 @@ export default async function ContractWholesalePage(
             ))}
             {p.accruals.length === 0 && <tr><td colSpan={6} className="py-2 text-muted-foreground">Chưa trích kỳ nào.</td></tr>}
           </tbody>
-        </table>
+        </table></div>
       </section>
     </div>
   );

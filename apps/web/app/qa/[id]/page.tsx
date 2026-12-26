@@ -6,6 +6,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { AuditScoring } from '../qa-client';
+import { ui } from '@/lib/ui';
 
 type Detail = {
   id: string; propertyId: string; auditDate: string; auditor: string; status: 'DRAFT' | 'SUBMITTED'; score: number | null; zoneScores: { zone: string; score: number | null; weight: number }[]; note: string | null; submittedAt: string | null;
@@ -19,11 +20,11 @@ const zone = (z: string) => QA_ZONE_LABEL[z as QaZone] ?? z;
 export default async function QaAuditPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const [me, a] = await Promise.all([api<Me>('/auth/me'), api<Detail>(`/qa/audits/${params.id}`).catch(() => null)]);
-  if (!a) return <EmptyState heading title="Không tìm thấy lượt kiểm định" description="Lượt kiểm có thể đã bị xoá, hoặc bạn chưa được giao xem lượt kiểm của cơ sở này." action={<a href="/qa" className="underline">Về danh sách kiểm định</a>} />;
+  if (!a) return <EmptyState heading title="Không tìm thấy lượt kiểm định" description="Lượt kiểm có thể đã bị xoá, hoặc bạn chưa được giao xem lượt kiểm của cơ sở này." action={<a href="/qa" className={ui.ghost}>Về danh sách kiểm định</a>} />;
   const canEdit = a.status === 'DRAFT' && hasPermAt(me, 'QA.AUDIT', a.propertyId);
   return (
     <div className="max-w-5xl space-y-4">
-      <Link href={`/qa?property=${a.propertyId}`} className="text-sm text-muted-foreground underline">‹ Kiểm định chất lượng</Link>
+      <Link href={`/qa?property=${a.propertyId}`} className={`${ui.link} -ml-2`}>‹ Kiểm định chất lượng</Link>
       <PageHeader title={`Lượt kiểm ${fmtDate(a.auditDate)}`} description={`${a.template.name} (${a.template.code} v${a.template.version}) · ${a.propertyId} · người kiểm ${a.auditor}${a.submittedAt ? ` · nộp ${fmtDateTime(a.submittedAt)}` : ' · nháp'}`} />
       {a.status === 'SUBMITTED' ? (
         <>

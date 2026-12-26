@@ -49,8 +49,8 @@ export function StepForm({ pid, date, meal, step, label, outletId }: { pid: stri
         <div key={k} className="space-y-1">
           <p id={`${uid}-${k}`}>{it.item}</p>
           <div role="radiogroup" aria-labelledby={`${uid}-${k}`} className={cn(ui.seg, tried && it.ok === null && 'ring-2 ring-destructive')}>
-            <button type="button" role="radio" id={`${uid}-${k}-ok`} aria-checked={it.ok === true} className={cn(ui.segItem, 'min-h-11')} onClick={() => set(k, { ok: true })}>Đạt</button>
-            <button type="button" role="radio" aria-checked={it.ok === false} className={cn(ui.segItem, 'min-h-11 aria-checked:text-destructive')} onClick={() => set(k, { ok: false })}>Không đạt</button>
+            <button type="button" role="radio" id={`${uid}-${k}-ok`} aria-checked={it.ok === true} className={ui.segItem} onClick={() => set(k, { ok: true })}>Đạt</button>
+            <button type="button" role="radio" aria-checked={it.ok === false} className={cn(ui.segItem, 'aria-checked:text-destructive')} onClick={() => set(k, { ok: false })}>Không đạt</button>
           </div>
           {it.ok === false && <input id={`${uid}-${k}-note`} className={ui.input} placeholder="Không đạt: đã xử lý thế nào (loại bỏ, trả hàng, nấu lại…)" value={it.note} onChange={(e) => set(k, { note: e.target.value })} aria-label={`Xử lý: ${it.item}`} />}
         </div>

@@ -135,12 +135,21 @@
   /* Quy chuẩn 2.0: chỉ dùng Montserrat cho mọi chữ (SemiBold tiêu đề, Medium nhãn, Regular nội dung). */
   .font-display { letter-spacing: -0.01em; }
   :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
+  /*
+   * Khung cuộn ngang là khối chứa của mọi phần tử absolute bên trong. Thiếu dòng này, chữ chỉ dành cho trình đọc màn hình (sr-only, vốn
+   * là absolute) ở cột cuối của một bảng rộng không bị khung cuộn cắt: nó nằm ngoài mép phải màn hình và làm cả trang tràn ngang trên
+   * điện thoại, thanh trên, thanh đáy và ngăn nhập dàn theo bề rộng bị nới (đo 26/12 trên màn hình 390px: /admin/integrations/health
+   * 794px, /admin/company 661px, /prearrival 530px). :where() không có độ ưu tiên nên sticky, absolute, fixed đặt trên khung vẫn thắng.
+   */
+  :where(.overflow-x-auto, .overflow-auto, .scroll-table) { position: relative; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 }
 
 @layer components {
+  /* ui.rowLink: link nằm trong một dòng (mã chứng từ, số điện thoại, tệp đính kèm). Máy tính có chuột cao tối thiểu 24px (WCAG 2.5.8), màn hình cảm ứng 44px (khối pointer: coarse bên dưới) */
+  .lc-row-link { display: inline-flex; align-items: center; min-height: 1.5rem; }
   /* Số tiền, số phòng: căn phải, cùng độ rộng chữ số */
   .num { @apply text-right tabular-nums; }
 }
@@ -153,6 +162,8 @@
   button, [role='button'], select, input:not([type='checkbox']):not([type='radio']):not([type='hidden']), summary { min-height: 44px; }
   input, select, textarea { font-size: 16px !important; }
   input[type='checkbox'], input[type='radio'] { width: 1.25rem; height: 1.25rem; }
+  /* Rà giao diện 26/12 (vùng chạm còn lại): link nằm trong dòng danh sách, dòng thông tin (ui.rowLink) cao 44px trên màn hình cảm ứng */
+  .lc-row-link { min-height: 2.75rem; }
 }
 @layer utilities {
   /* Cuộn ngang bảng rộng trên điện thoại, cột đầu đứng yên */

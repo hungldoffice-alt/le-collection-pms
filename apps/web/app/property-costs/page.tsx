@@ -88,7 +88,7 @@ export default async function PropertyCostsPage(props0: { searchParams: Promise<
           {preview && !preview.monthEnded && <span className="text-xs text-muted-foreground">Tháng chưa kết thúc, chỉ xem trước.</span>}
         </FilterForm>
         {preview && (preview.leases.length === 0 ? <p className={ui.empty}>Không có hợp đồng nào tính tiền trong tháng này.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Hợp đồng</th><th className="text-right">Ngày thuê</th><th className="text-right">Ngày miễn</th><th className="text-right">Tiền cố định</th><th className="text-right">% doanh thu</th><th className="text-right">Cộng</th><th>Trạng thái</th></tr></thead>
             <tbody>
               {preview.leases.map((l) => (
@@ -103,16 +103,16 @@ export default async function PropertyCostsPage(props0: { searchParams: Promise<
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ))}
         {preview && preview.revenue !== '0' && <p className="text-xs text-muted-foreground">Doanh thu thuần của cơ sở tháng {fmtMonth(month)}: {money(preview.revenue)} (dùng cho phần % doanh thu).</p>}
         {accruals.length > 0 && (
           <details className="text-sm">
             <summary className="cursor-pointer text-muted-foreground">Các tháng đã trích ({accruals.length})</summary>
-            <table className="mt-2 w-full">
+            <div className="overflow-x-auto mt-2"><table className="w-full">
               <thead className="text-left text-muted-foreground"><tr><th className="py-1">Tháng</th><th>Hợp đồng</th><th className="text-right">Cố định</th><th className="text-right">% doanh thu</th><th className="text-right">Cộng</th><th>Người ghi</th></tr></thead>
               <tbody>{accruals.map((a) => <tr key={a.id} className="border-t border-border"><td className="py-1">{fmtMonth(a.month)}</td><td>{a.lease.lessor}</td><td className="text-right">{money(a.baseRent)}</td><td className="text-right">{a.revenueShare === '0' ? '' : money(a.revenueShare)}</td><td className="text-right">{money(a.total)}</td><td>{a.createdBy}</td></tr>)}</tbody>
-            </table>
+            </table></div>
           </details>
         )}
       </section>
@@ -133,10 +133,10 @@ export default async function PropertyCostsPage(props0: { searchParams: Promise<
         )}
         <AddSheet label="Ghi chỉ số điện, nước"><ReadingForm pid={pid} /></AddSheet>
         {readings.length > 0 && (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th>Loại</th><th>Đồng hồ</th><th>Ngày</th><th className="text-right">Chỉ số</th><th className="text-right">Tiêu thụ</th><th className="text-right">Thành tiền</th></tr></thead>
             <tbody>{readings.slice(0, 60).map((r) => <tr key={r.id} className="border-t border-border"><td>{METER[r.meter] ?? r.meter}</td><td>{r.meterCode}</td><td>{d(r.readingDate)}</td><td className="text-right">{r.reading}</td><td className="text-right">{r.usage ?? 'mốc mới'}</td><td className="text-right">{r.amount ? money(r.amount) : ''}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         )}
       </section>
       <section className="space-y-2">

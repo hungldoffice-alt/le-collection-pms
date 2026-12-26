@@ -64,7 +64,7 @@ export default async function PackageEntitlementsPage(
           </select>
         </label>
         <label className="block text-xs text-muted-foreground">Mã đặt phòng hoặc tên khách<input name="q" defaultValue={sp.q ?? ''} className={cn(ui.input, 'block w-56')} /></label>
-        {status && <Link className="text-sm underline" href={`/package-entitlements?property=${pid}&side=${side}`}>Bỏ lọc</Link>}
+        {status && <Link className={ui.link} href={`/package-entitlements?property=${pid}&side=${side}`}>Bỏ lọc</Link>}
       </FilterForm>
       {list.items.length === 0 ? <EmptyState title={side === 'DELIVERY' ? 'Không có lượt gói nào cơ sở này cần phục vụ' : 'Cơ sở này chưa bán gói nào do cơ sở khác phục vụ'} /> : (
         <div className="overflow-x-auto rounded-xl border bg-card">

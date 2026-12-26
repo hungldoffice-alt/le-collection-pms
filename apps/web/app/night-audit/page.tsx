@@ -56,8 +56,8 @@ export default async function NightAuditPage(props: { searchParams: Promise<{ pr
                     <div className="text-sm font-medium">{w.title} <span className="tabular-nums text-muted-foreground">({w.items.length})</span></div>
                     <ul className="mt-1 space-y-0.5 text-sm">
                       {w.items.slice(0, 20).map((x) => (
-                        <li key={x.id + x.ref} className="flex gap-2">
-                          {x.href ? <Link href={x.href} className="inline-flex min-h-6 shrink-0 items-center font-medium text-brand underline-offset-2 hover:underline">{x.ref}</Link> : <span className="shrink-0 font-medium">{x.ref}</span>}
+                        <li key={x.id + x.ref} className="flex items-baseline gap-2">
+                          {x.href ? <Link href={x.href} className="lc-row-link shrink-0 font-medium text-brand underline-offset-2 hover:underline">{x.ref}</Link> : <span className="shrink-0 font-medium">{x.ref}</span>}
                           <span className="text-muted-foreground">{x.text}</span>
                         </li>
                       ))}

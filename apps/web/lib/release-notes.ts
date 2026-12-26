@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-134',
+    date: '2026-12-26',
+    title: 'Dễ bấm hơn trên điện thoại, trang trống có nút làm việc tiếp theo',
+    prs: '[134]',
+    items: [
+      { kind: 'Thay đổi', text: 'Điện thoại, máy tính bảng: các đường dẫn nhỏ (xem thêm, bỏ lọc, mã đặt phòng trong danh sách, số điện thoại khách, tệp đính kèm), các tab ở Kế toán, An toàn lao động, Khai trương cơ sở, Phí phục vụ và các ô trên Lịch phòng nay cao đủ 44px, bấm không còn trượt sang chỗ bên cạnh.' },
+      { kind: 'Thay đổi', text: 'Điện thoại: bảng rộng nay cuộn ngang ngay trong khung của nó. Trước đây ở các trang Công ty, cơ sở, thuế; Sức khoẻ kết nối; Nhận phòng trước; Phiếu quà tặng; Nước thải, chất thải; Tồn, định mức đồ vải, cả trang bị nới rộng theo bảng làm thanh trên, thanh đáy và ngăn nhập lệch ra ngoài màn hình.' },
+      { kind: 'Mới', text: 'Trang đang trống có sẵn nút cho việc cần làm tiếp: Buồng phòng chưa được giao phòng có nút Xem tất cả phòng; danh sách lọc không ra kết quả có nút xoá bộ lọc; chỗ chưa có dữ liệu (hạng phòng, loại đồ vải, giá nội bộ, hợp đồng chia lợi nhuận, lịch gửi báo cáo) có nút thêm ngay trong khung trống.' },
+      { kind: 'Thay đổi', text: 'Gửi báo cáo định kỳ: bấm Đặt lịch mới để mở form ở ngăn bên; trang mở ra là thấy các lịch đang có. Từ một báo cáo bấm Gửi định kỳ qua email thì form mở sẵn với báo cáo đó.' },
+      { kind: 'Thay đổi', text: 'Giao nhận đồ vải: nút Thêm loại đồ vải nằm ở đầu trang (trước đây là hàng ô nhập ở cuối trang). Nước thải, chất thải: bấm Ghi nhật ký vận hành để mở form; trang mở ra là thấy trạm nào hôm nay đã ghi, trạm nào chưa.', roles: [HK, MG] },
+    ],
+  },
+  {
     id: '2026-12-26-132',
     date: '2026-12-26',
     title: 'Menu chỉ còn những trang bạn mở được',

@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { AiModeToggle, AutoRefresh, Composer, ConvoActions, Countdown, GuestLink, HoldPanel, ReleaseHold } from './client';
 import type { AiModeState, ConvoList, ConvoView, HoldList } from './types';
 import { NoAccess } from '@/components/pms/no-access';
+import { ui } from '@/lib/ui';
 
 const CH_TONE = { ZALO: 'info', WHATSAPP: 'success', WEBCHAT: 'secondary' } as const;
 const HOLD_VARIANT: Record<SoftHoldStatus, 'warning' | 'success' | 'secondary' | 'outline'> = { ACTIVE: 'warning', CONVERTED: 'success', EXPIRED: 'secondary', RELEASED: 'outline' };
@@ -54,8 +55,8 @@ export default async function GuestInboxPage(
               <Stat label="Nhả tay" value={holds.summary.released} />
               <Stat label="Tỉ lệ chốt cọc" value={holds.summary.conversionPct === null ? '—' : `${holds.summary.conversionPct}%`} />
             </div>
-            {holds.holds.length === 0 ? <EmptyState title="Chưa có lượt giữ phòng nào trong 30 ngày" description="Giữ phòng từ một cuộc trò chuyện ở tab Hộp thư." /> : (
-              <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+            {holds.holds.length === 0 ? <EmptyState title="Chưa có lượt giữ phòng nào trong 30 ngày" description="Giữ phòng từ một cuộc trò chuyện ở tab Hộp thư." action={<Link className={ui.ghost} href={qs({ tab: undefined, c: undefined })}>Mở Hộp thư</Link>} /> : (
+              <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đặt phòng</th><th>Khách</th><th>Phòng</th><th>Ngày ở</th><th className="text-right">Cọc</th><th>Trạng thái</th><th>Người giữ</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
                   {holds.holds.map((h) => (
@@ -75,7 +76,7 @@ export default async function GuestInboxPage(
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
             <AutoRefresh seconds={30} />
           </>
@@ -193,7 +194,7 @@ function Conversation({ v, ai, me, pid, today, canHold, minutes, properties }: {
               {g.profile?.allergies.length ? <p className="text-xs text-warning">Dị ứng: {g.profile.allergies.map((a) => a.value).join(', ')}</p> : null}
               {g.marketingOptOutAt && <p className="text-xs text-muted-foreground">Đã ngừng nhận tin quảng bá từ {fmtDate(g.marketingOptOutAt)}</p>}
               {g.upcoming.length > 0 && (
-                <ul className="text-xs">{g.upcoming.map((r) => <li key={r.id}><Link className="text-primary hover:underline" href={`/reservations/${r.id}`}>{r.code}</Link> · {r.property} · {fmtDate(r.checkIn)} – {fmtDate(r.checkOut)}</li>)}</ul>
+                <ul className="text-xs">{g.upcoming.map((r) => <li key={r.id}><Link className="lc-row-link text-primary underline underline-offset-4" href={`/reservations/${r.id}`}>{r.code}</Link> · {r.property} · {fmtDate(r.checkIn)} – {fmtDate(r.checkOut)}</li>)}</ul>
               )}
             </div>
           ) : null}

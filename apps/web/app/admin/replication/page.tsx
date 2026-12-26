@@ -32,10 +32,10 @@ export default async function ReplicationPage() {
       </div>
       {r.role === 'primary' && !r.configured && <p className={ui.empty}>Chưa dựng vùng dự phòng: khi máy chủ hỏng phải cài lại từ bản sao lưu (sổ tay sự cố mục 2.4), mất nhiều giờ.</p>}
       {!!r.replicas?.length && (
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bản sao</th><th>Địa chỉ</th><th>Trạng thái</th><th className="text-right">Trễ (giây)</th></tr></thead>
           <tbody>{r.replicas.map((x) => <tr key={x.name + x.addr} className="border-t border-border"><td className="py-1.5">{x.name}</td><td>{x.addr ?? '—'}</td><td>{x.state}</td><td className={cn('text-right tabular-nums', STATUS[x.status as Rep['status']]?.[1])}>{x.lagSeconds.toFixed(1)}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       )}
       {!!r.slots?.length && (
         <p className="text-xs text-muted-foreground">Slot: {r.slots.map((s) => `${s.slot_name} ${s.active ? 'đang nối' : 'KHÔNG nối'}, giữ ${Math.round(s.retained_mb)} MB WAL`).join('; ')}. Slot không nối lâu sẽ làm đầy đĩa máy chính.</p>

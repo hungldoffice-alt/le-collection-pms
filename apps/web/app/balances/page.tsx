@@ -20,7 +20,7 @@ function Tile({ title, value, lines, href, link, tone }: { title: string; value:
       <ul className="mt-2 flex-1 space-y-0.5 text-sm text-muted-foreground">
         {lines.filter(Boolean).map((l, i) => <li key={i}>{l}</li>)}
       </ul>
-      <Link href={href} className="mt-3 inline-flex h-10 items-center gap-1 text-sm font-medium text-primary hover:underline">
+      <Link href={href} className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline">
         {link}
         <ArrowRight className="size-4" />
       </Link>
@@ -65,7 +65,7 @@ export default async function BalancesPage(props: { searchParams: Promise<{ prop
               <ul className="mt-2 space-y-1">
                 {d.paymentMismatches.map((m) => (
                   <li key={m.paymentRef} className="tabular-nums">
-                    {m.reservationCode ? <Link className="font-medium underline" href={`/reservations?q=${m.reservationCode}`}>{m.reservationCode}</Link> : m.paymentRef}
+                    {m.reservationCode ? <Link className="lc-row-link font-medium underline underline-offset-4" href={`/reservations?q=${m.reservationCode}`}>{m.reservationCode}</Link> : m.paymentRef}
                     {' · '}{m.kind === 'UNDERPAID' ? 'Thiếu' : 'Thừa'} {vnd(Math.abs(Number(m.difference)))} (yêu cầu {vnd(m.requested)}, đã nhận {vnd(m.received)})
                   </li>
                 ))}

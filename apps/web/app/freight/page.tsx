@@ -73,7 +73,7 @@ export default async function FreightPage(
           <section className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-base font-semibold">Lô hàng có hàng của {name(pid)}</h2>
-              <Link className="text-sm underline" href={href({ view: all ? undefined : 'all', s: sel ?? undefined })}>{all ? 'Chỉ xem lô đang mở' : 'Xem cả lô đã dỡ xong, đã huỷ'}</Link>
+              <Link className={ui.link} href={href({ view: all ? undefined : 'all', s: sel ?? undefined })}>{all ? 'Chỉ xem lô đang mở' : 'Xem cả lô đã dỡ xong, đã huỷ'}</Link>
             </div>
             {!rows.length ? <p className={ui.empty}>Chưa có lô hàng nào.</p> : (
               <div className="overflow-x-auto">
@@ -126,7 +126,7 @@ export default async function FreightPage(
                 {!ships.length ? <p className={ui.empty}>Không có hàng đang đi đường.</p> : ships.map((s) => (
                   <div key={s.id} className={cn('space-y-1 rounded-md border border-border p-3', s.delayed && 'border-destructive/40')}>
                     <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <Link className="font-medium underline" href={`/freight?property=${pid}&tab=shipments&s=${s.id}`}>{s.code}</Link>
+                      <Link className={`${ui.rowLink} font-medium`} href={`/freight?property=${pid}&tab=shipments&s=${s.id}`}>{s.code}</Link>
                       <Badge variant={STATUS_VARIANT[s.status] ?? 'outline'}>{L(SHIPMENT_STATUS_LABEL, s.status)}</Badge>
                       {s.delayed && <Badge variant="destructive">Trễ {s.delayHours} giờ</Badge>}
                       <span className="text-muted-foreground">{L(FREIGHT_HUB_LABEL, s.originHub)}, {s.carrier ?? '—'}, chạy {s.departedOn ? fmtDate(s.departedOn) : '—'} ({s.ageDays} ngày), {s.arrivedAt ? `cập cảng ${fmtDateTime(s.arrivedAt)}` : `đến dự kiến ${s.eta ? fmtDateTime(s.eta) : '—'}`}</span>
@@ -152,7 +152,7 @@ export default async function FreightPage(
             <Stat label="Phiếu chưa tất toán" value={claims.filter((c) => c.status === 'OPEN').length} />
             <Stat label="Còn phải đòi" value={<Money value={String(claims.reduce((a, c) => a + BigInt(c.outstanding), 0n))} />} />
           </div>
-          <Link className="text-sm underline" href={href({ view: all ? undefined : 'all' })}>{all ? 'Chỉ xem phiếu chưa tất toán' : 'Xem cả phiếu đã tất toán'}</Link>
+          <Link className={`${ui.link} -ml-2`} href={href({ view: all ? undefined : 'all' })}>{all ? 'Chỉ xem phiếu chưa tất toán' : 'Xem cả phiếu đã tất toán'}</Link>
           {!claims.length ? <p className={ui.empty}>Không có phiếu đòi tiền.</p> : claims.map((c) => (
             <div key={c.id} className="space-y-2 rounded-md border border-border p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
@@ -253,7 +253,7 @@ function ShipmentDetail({ s, pid, today, name, carriers, candidates, canFreight,
         <h2 className="text-base font-semibold">Lô {s.code}</h2>
         <Badge variant={STATUS_VARIANT[s.status] ?? 'outline'}>{L(SHIPMENT_STATUS_LABEL, s.status)}</Badge>
         {s.delayed && <Badge variant="destructive">Trễ {s.delayHours} giờ</Badge>}
-        <Link href={back} className="ml-auto text-sm underline">Đóng</Link>
+        <Link href={back} className={`${ui.link} ml-auto`}>Đóng</Link>
       </div>
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
         <div><dt className="inline text-muted-foreground">Tuyến: </dt><dd className="inline">{L(FREIGHT_HUB_LABEL, s.originHub)} ra Phú Quốc, {L(FREIGHT_MODE_LABEL, s.mode)}{s.vesselRef && `, ${s.vesselRef}`}</dd></div>

@@ -86,7 +86,7 @@ export default async function ChannelMixPage(props0: { searchParams: Promise<{ p
             </div>
             {!w.evaluated && <p className="text-xs text-muted-foreground">Dưới {t.minRoomNights} đêm phòng: chưa xét cảnh báo cho cửa sổ này.</p>}
             {w.rows.length === 0 ? <p className={ui.empty}>Chưa có đêm phòng nào.</p> : (
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Kênh</th><th>Nhóm</th><th className="text-right">Đêm</th><th className="text-right">Doanh thu</th><th className="w-36 pl-3">Tỉ trọng</th></tr></thead>
                 <tbody>
                   {w.rows.map((r) => {
@@ -110,7 +110,7 @@ export default async function ChannelMixPage(props0: { searchParams: Promise<{ p
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </section>
         ))}
@@ -119,7 +119,7 @@ export default async function ChannelMixPage(props0: { searchParams: Promise<{ p
       <section className="space-y-2">
         <h2 className="font-semibold">Ảnh chụp mỗi ngày</h2>
         {b.history.length === 0 ? <p className={ui.empty}>Chưa có ảnh chụp nào. Hệ thống tự tính mỗi 6 giờ, hoặc bấm Tính lại ngay.</p> : (
-          <table className="w-full max-w-3xl text-sm">
+          <div className="overflow-x-auto max-w-3xl"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Cửa sổ</th><th className="text-right">Đêm phòng</th><th className="text-right">Trực tiếp + DN</th><th className="pl-4">OTA lớn nhất</th></tr></thead>
             <tbody>
               {b.history.map((h) => (
@@ -132,7 +132,7 @@ export default async function ChannelMixPage(props0: { searchParams: Promise<{ p
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
 

@@ -66,7 +66,7 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
       <input className={input} placeholder="Diễn giải" aria-label="Diễn giải" value={head.description} onChange={(e) => setHead({ ...head, description: e.target.value })} />
       <input className={input} aria-label={type === 'PT' ? 'Người nộp tiền' : type === 'PC' ? 'Người nhận tiền' : 'Đối tác'} placeholder={type === 'PT' ? 'Người nộp tiền' : type === 'PC' ? 'Người nhận tiền' : 'Đối tác'} value={head.counterparty} onChange={(e) => setHead({ ...head, counterparty: e.target.value })} />
       <datalist id="acct-list">{accounts.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}</datalist>
-      <table className="w-full text-xs">
+      <div className="overflow-x-auto"><table className="w-full text-xs">
         <thead className="text-muted-foreground"><tr><th className="text-left">TK</th><th className="text-right">Nợ</th><th className="text-right">Có</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {lines.map((l, i) => (
@@ -79,7 +79,7 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
           ))}
           <tr className="font-medium"><td>Cộng</td><td className="text-right">{vnd(dr.toString())}</td><td className="text-right">{vnd(cr.toString())}</td><td /></tr>
         </tbody>
-      </table>
+      </table></div>
       <div className="flex items-center gap-2">
         <button className={ghost} onClick={() => setLines((ls) => [...ls, { accountCode: '', debit: '', credit: '', description: '' }])}>+ Dòng</button>
         <span className={cn('text-xs', dr === cr && dr > 0n ? 'text-success' : 'text-destructive')}>{dr === cr && dr > 0n ? 'Cân' : `Lệch ${vnd((dr - cr).toString())}`}</span>
@@ -203,7 +203,7 @@ export function JournalList({ entries, names, showProp }: { entries: GlEntryRow[
               </button>
               {on && (
                 <div id={`ct-${e.id}`} className="space-y-2 border-t border-dashed border-border bg-muted/40 px-3 py-3 md:pl-[3.25rem]">
-                  <table className="w-full text-sm">
+                  <div className="overflow-x-auto"><table className="w-full text-sm">
                     <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-medium">Tài khoản</th><th className="py-1 text-right font-medium">Nợ</th><th className="py-1 text-right font-medium">Có</th></tr></thead>
                     <tbody>
                       {e.lines.map((l) => (
@@ -214,7 +214,7 @@ export function JournalList({ entries, names, showProp }: { entries: GlEntryRow[
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                   {!e.reversedBy && !e.reversalOfId && e.voucherType !== 'KC' && <ReverseButton id={e.id} date={e.postingDate.slice(0, 10)} />}
                 </div>
               )}

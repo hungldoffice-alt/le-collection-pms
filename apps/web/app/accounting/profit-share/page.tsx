@@ -1,7 +1,7 @@
 import { fmtDate, fmtDateTime, BASE_FEE_ON_LABEL, PARTNER_ROLE_LABEL, PROFIT_SHARE_KIND_LABEL } from '@lc/shared';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
-import { PageHeader } from '@/components/pms/layout';
+import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { Badge } from '@/components/ui/badge';
 import type { Me, Property } from '@/lib/api';
 import { money } from '@/lib/format';
@@ -48,17 +48,20 @@ export default async function ProfitSharePage(props0: { searchParams: Promise<{ 
   const issuedHere = statements.find((s) => s.period === period && s.status === 'ISSUED') ?? null;
   const latestIssued = statements.find((s) => s.status === 'ISSUED') ?? null;
 
+  // Nút lập hợp đồng: chưa có hợp đồng nào thì nằm ngay trong khung trống, có rồi thì ở đầu trang (hiện cả trên điện thoại)
+  const newContract = editable.length > 0 ? <NewContract properties={editable.map((p) => ({ id: p.id, name: p.name }))} orgs={orgs} /> : undefined;
+
   return (
     <div className="max-w-6xl space-y-6">
       <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0"><ChevronLeft className="size-4" /> Kế toán</Link>
       <PageHeader
         title="Chia lợi nhuận BCC"
         description="Thác chia hằng tháng theo sổ cái của cơ sở: doanh thu thuần (511 trừ 521), trừ chi phí hoạt động (632, 641, 642; không gồm khấu hao), ra GOP; trừ phí quản lý cơ bản, phí khuyến khích khi đạt ngưỡng, quỹ FF&E; bù lỗ các kỳ trước rồi chia theo tỉ lệ hợp đồng. Chỉ chốt được kỳ đã khoá sổ, theo thứ tự tháng. Bảng chia là chứng từ quản trị, chưa tự ghi sổ cái."
-        actions={editable.length > 0 ? <NewContract properties={editable.map((p) => ({ id: p.id, name: p.name }))} orgs={orgs} /> : undefined}
+        add={contracts.length > 0 ? newContract : undefined}
       />
 
       {contracts.length === 0 ? (
-        <p className={ui.empty}>Chưa có hợp đồng nào. {editable.length > 0 ? 'Bấm “Lập hợp đồng” để nhập điều khoản và tỉ lệ các bên.' : 'Kế toán có quyền lập hợp đồng sẽ nhập điều khoản.'}</p>
+        <EmptyState title="Chưa có hợp đồng nào" description={newContract ? 'Lập hợp đồng để nhập điều khoản và tỉ lệ chia của các bên.' : 'Kế toán có quyền lập hợp đồng sẽ nhập điều khoản.'} action={newContract} />
       ) : (
         <section className="space-y-2">
           <h2 className="font-medium">Hợp đồng</h2>
@@ -102,7 +105,7 @@ export default async function ProfitSharePage(props0: { searchParams: Promise<{ 
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-2">
                 <h3 className="text-sm font-medium">Thác chia kỳ {mmyyyy(period)}{issuedHere ? '' : ' (tạm tính)'}</h3>
-                <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+                <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                   <tbody>
                     {preview.waterfall.steps.map((s) => {
                       const total = s.key === 'gop' || s.key === 'ndp' || s.key === 'distributable';
@@ -114,7 +117,7 @@ export default async function ProfitSharePage(props0: { searchParams: Promise<{ 
                       );
                     })}
                   </tbody>
-                </table>
+                </table></div>
                 <p className="text-xs text-muted-foreground">
                   Biên GOP {preview.waterfall.gopMarginBp === null ? 'không tính (doanh thu bằng 0)' : pct(preview.waterfall.gopMarginBp)}
                   {sel.incentiveFeeBp > 0 && (preview.waterfall.incentiveEligible ? ', đạt ngưỡng phí khuyến khích' : ', chưa đạt ngưỡng phí khuyến khích')}
@@ -124,7 +127,7 @@ export default async function ProfitSharePage(props0: { searchParams: Promise<{ 
               </div>
               <div className="space-y-2">
                 <h3 className="text-sm font-medium">Chia cho các bên</h3>
-                <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+                <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                   <thead className="text-left text-muted-foreground"><tr><th className="py-1">Bên</th><th>Vai trò</th><th className="text-right">Tỉ lệ</th><th className="text-right">Số tiền</th></tr></thead>
                   <tbody>
                     {preview.allocations.map((a) => (
@@ -136,7 +139,7 @@ export default async function ProfitSharePage(props0: { searchParams: Promise<{ 
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
                 {BigInt(preview.waterfall.shortfall) > 0n && <p className="text-sm text-warning">Kỳ này thiếu hụt {money(preview.waterfall.shortfall)}: không có lợi nhuận để chia.</p>}
                 {BigInt(preview.waterfall.lossOut) > 0n && <p className="text-xs text-muted-foreground">Lỗ mang sang kỳ sau {money(preview.waterfall.lossOut)}.</p>}
                 {issuedHere ? (
