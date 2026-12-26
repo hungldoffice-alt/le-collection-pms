@@ -22,7 +22,7 @@ const PQ: L10n = { vi: 'Đặc khu Phú Quốc, Tỉnh An Giang', en: 'Phu Quoc 
 const addr = (line: L10n): L10n => ({ vi: `${line.vi}, ${PQ.vi}`, en: `${line.en}, ${PQ.en}`, ko: `${line.ko}, ${PQ.ko}`, zh: `${line.zh}，${PQ.zh}` });
 
 /** Cơ sở chưa nhận khách: trang hiện khối "Sắp ra mắt" (tư vấn + ưu đãi đặt sớm) thay cho nút đặt phòng. */
-export const COMING_SOON = ['LE_LODGE'];
+export const COMING_SOON: string[] = [];
 
 export const PROPERTIES: PropertyContent[] = [
   {
@@ -64,17 +64,17 @@ export const PROPERTIES: PropertyContent[] = [
     tag: same('Lodge & Glamping'),
     address: addr({ vi: 'Tổ 5, Ấp Cây Sao', en: 'Group 5, Cay Sao Hamlet', ko: '까이사오 마을 5조', zh: '鹰木村第5组' }),
     description: {
-      vi: 'Không gian lodge và glamping tại Cây Sao. Hạng phòng, ảnh và giá đang được cơ sở cập nhật.',
-      en: 'Lodge and glamping in Cay Sao. Room types, photos and rates are being updated.',
-      ko: '까이사오의 로지 & 글램핑. 객실 유형, 사진, 요금은 업데이트 중입니다.',
-      zh: '位于鹰木的木屋与豪华露营。房型、照片和价格正在更新。',
+      vi: 'Lều safari và phòng nghỉ dưới hàng dừa, ngay bên biển Cây Sao, Hàm Ninh. Lều có hiên gỗ, bếp nhỏ và phòng tắm riêng, đủ chỗ cho gia đình đến 6 người.',
+      en: 'Safari tents and rooms under the coconut palms, right by the sea at Cay Sao, Ham Ninh. Each tent has a wooden deck, kitchenette and private bathroom, with space for a family of up to 6.',
+      ko: '함닌 까이사오 바다 바로 옆, 야자수 아래 자리한 사파리 텐트와 객실. 텐트마다 우드 데크, 간이 주방, 전용 욕실이 있으며 최대 6인 가족까지 머물 수 있습니다.',
+      zh: '位于咸宁鹰木海边椰林下的野奢帐篷与客房。每顶帐篷均带木质露台、小厨房和独立浴室，最多可供 6 人家庭入住。',
     },
     highlights: [
-      { icon: 'tent', text: same('Lodge & glamping') },
-      { icon: 'map-pin', text: { vi: 'Ấp Cây Sao', en: 'Cay Sao', ko: '까이사오', zh: '鹰木村' } },
-      { icon: 'image', text: { vi: 'Ảnh đang cập nhật', en: 'Photos coming soon', ko: '사진 준비 중', zh: '照片即将更新' } },
+      { icon: 'tent', text: { vi: 'Lều safari đến 6 khách', en: 'Safari tents for up to 6', ko: '최대 6인 사파리 텐트', zh: '野奢帐篷，最多 6 位' } },
+      { icon: 'waves', text: { vi: 'Ngay bên biển Cây Sao', en: 'Right by the sea', ko: '바다 바로 옆', zh: '紧邻海边' } },
+      { icon: 'utensils', text: { vi: 'Giá gồm bữa sáng', en: 'Breakfast included', ko: '조식 포함', zh: '含早餐' } },
     ],
-    imagePath: '/brand/le-lodge.svg', imageFit: 'contain', brandColor: '#163626', priceFrom: 1890000, priceUnit: 'night', order: 3,
+    imagePath: '/img/b-lodge.jpg', imageFit: 'cover', brandColor: '#163626', priceFrom: 1530000, priceUnit: 'night', order: 3,
   },
   {
     slug: 'villa-jardin', pmsCode: 'LE_JARDIN', name: 'Le Boutique Villa Jardin Phú Quốc', shortName: 'Villa Jardin', category: 'boutique',
@@ -112,8 +112,8 @@ export const PROPERTIES: PropertyContent[] = [
   },
 ];
 
-const room = (property: string, slug: string, name: string | L10n, priceFrom: number, order: number, summary?: L10n): RoomTypeContent =>
-  ({ property, slug, name: typeof name === 'string' ? same(name) : name, summary: summary ?? same(''), priceFrom, order });
+const room = (property: string, slug: string, name: string | L10n, priceFrom: number, order: number, more: Partial<Pick<RoomTypeContent, 'summary' | 'maxGuests' | 'imagePath'>> = {}): RoomTypeContent =>
+  ({ property, slug, name: typeof name === 'string' ? same(name) : name, summary: same(''), priceFrom, order, ...more });
 
 export const ROOM_TYPES: RoomTypeContent[] = [
   room('le-boutique', 'superior', 'Superior', 1450000, 1),
@@ -124,6 +124,27 @@ export const ROOM_TYPES: RoomTypeContent[] = [
   room('le-garden', 'family-2br', 'Family 2 Bedroom', 3290000, 3),
   room('le-garden', 'family-3br', 'Family 3 Bedroom', 4190000, 4),
   room('le-garden', 'apartment-1br', 'Apartment 1 Bedroom', 2690000, 5),
+  // Le Lodge: tên hạng, sức chứa, giá thấp nhất theo OnePMS (giá BF, 27/12/2026); giường theo Booking.com và Agoda
+  room('le-lodge', 'superior-double', 'Superior Double', 1530000, 1, {
+    maxGuests: 2, imagePath: '/img/lodge-superior-double.jpg',
+    summary: { vi: '1 giường đôi lớn, phòng tắm riêng, máy lạnh.', en: '1 queen bed, private bathroom, air conditioning.', ko: '퀸 침대 1개, 전용 욕실, 에어컨.', zh: '1 张大床，独立浴室，空调。' },
+  }),
+  room('le-lodge', 'deluxe-family', 'Deluxe Family', 3060000, 2, {
+    maxGuests: 4, imagePath: '/img/lodge-deluxe-family.jpg',
+    summary: { vi: '1 giường đôi lớn và 1 giường tầng, nhìn ra vườn, hợp gia đình có con nhỏ.', en: '1 queen bed and 1 bunk bed, garden view, good for families with children.', ko: '퀸 침대 1개와 2층 침대 1개, 정원 전망, 아이가 있는 가족에게 적합합니다.', zh: '1 张大床和 1 张上下铺，花园景观，适合带孩子的家庭。' },
+  }),
+  room('le-lodge', 'sea-apartment-2br', '2 Bedroom Sea Apartment', 3600000, 3, {
+    maxGuests: 4, imagePath: '/img/lodge-2br-apartment.jpg',
+    summary: { vi: 'Căn hộ 2 phòng ngủ nhìn ra biển, 2 giường đôi.', en: 'A two-bedroom apartment with sea view and 2 double beds.', ko: '바다 전망의 2베드룸 아파트, 더블 침대 2개.', zh: '两卧海景公寓，2 张双人床。' },
+  }),
+  room('le-lodge', 'garden-view-safari-tent', 'Garden View Safari Tent', 4680000, 4, {
+    maxGuests: 6, imagePath: '/img/lodge-garden-tent.jpg',
+    summary: { vi: 'Lều safari giữa vườn dừa: 1 giường đôi, 2 giường đơn, 1 giường tầng, hiên gỗ và bếp nhỏ.', en: 'A safari tent among the palms: 1 double, 2 single and 1 bunk bed, with a deck and kitchenette.', ko: '야자수 정원 속 사파리 텐트. 더블 1개, 싱글 2개, 2층 침대 1개, 데크와 간이 주방.', zh: '椰林花园中的野奢帐篷：1 张双人床、2 张单人床、1 张上下铺，带露台和小厨房。' },
+  }),
+  room('le-lodge', 'sea-view-safari-tent', 'Sea View Safari Tent', 5150000, 5, {
+    maxGuests: 6, imagePath: '/img/lodge-sea-tent.jpg',
+    summary: { vi: 'Lều safari nhìn thẳng ra biển: 1 giường đôi, 2 giường đơn, 1 giường tầng, hiên gỗ và bếp nhỏ.', en: 'A safari tent facing the sea: 1 double, 2 single and 1 bunk bed, with a deck and kitchenette.', ko: '바다를 마주한 사파리 텐트. 더블 1개, 싱글 2개, 2층 침대 1개, 데크와 간이 주방.', zh: '面朝大海的野奢帐篷：1 张双人床、2 张单人床、1 张上下铺，带露台和小厨房。' },
+  }),
   room('villa-jardin', 'by-room', { vi: 'Villa Jardin – Phòng lẻ', en: 'Villa Jardin – Single room', ko: 'Villa Jardin – 객실 단위', zh: 'Villa Jardin – 单间' }, 2650000, 1),
   room('villa-jardin', 'whole-villa', { vi: 'Villa Jardin – Nguyên căn', en: 'Villa Jardin – Whole villa', ko: 'Villa Jardin – 빌라 전체', zh: 'Villa Jardin – 整栋' }, 9800000, 2),
 ];

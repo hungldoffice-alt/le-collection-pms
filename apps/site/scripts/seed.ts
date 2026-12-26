@@ -13,11 +13,14 @@ import { LOCALES, type Locale } from '../lib/locales';
 const payload = await getPayload({ config });
 const OTHER = LOCALES.filter((l) => l !== 'vi');
 
-async function upsert(collection: 'properties' | 'treatments' | 'pages', slug: string, base: Record<string, unknown>, perLocale: (l: Locale) => Record<string, unknown>) {
+async function upsert(collection: 'properties' | 'treatments' | 'pages', slug: string, base: Record<string, unknown>, perLocale: (l: Locale, rowIds: string[]) => Record<string, unknown>) {
   const found = await payload.find({ collection, where: { slug: { equals: slug } }, limit: 1 });
   if (found.docs[0]) return { id: found.docs[0].id, created: false };
-  const doc = await payload.create({ collection, locale: 'vi', data: { slug, ...base, ...perLocale('vi') } as never });
-  for (const l of OTHER) await payload.update({ collection, id: doc.id, locale: l, data: perLocale(l) as never });
+  const doc = await payload.create({ collection, locale: 'vi', data: { slug, ...base, ...perLocale('vi', []) } as never });
+  // Dòng của mảng (điểm nổi bật, mục trang) phải ghi kèm id đã tạo, không thì Payload xoá dòng cũ và mất chữ của ngôn ngữ trước
+  const saved = doc as { highlights?: { id?: string | null }[] | null; sections?: { id?: string | null }[] | null };
+  const rowIds = (saved.highlights ?? saved.sections ?? []).map((r) => String(r.id));
+  for (const l of OTHER) await payload.update({ collection, id: doc.id, locale: l, data: perLocale(l, rowIds) as never });
   return { id: doc.id, created: true };
 }
 
@@ -26,11 +29,10 @@ const propIds: Record<string, string | number> = {};
 for (const p of PROPERTIES) {
   const r = await upsert('properties', p.slug,
     { pmsCode: p.pmsCode, name: p.name, shortName: p.shortName, category: p.category, imagePath: p.imagePath, imageFit: p.imageFit, brandColor: p.brandColor, priceFrom: p.priceFrom, priceUnit: p.priceUnit, order: p.order },
-    (l) => ({ tag: p.tag[l], address: p.address[l], description: p.description[l], highlights: p.highlights.map((h) => ({ icon: h.icon, text: h.text[l] })) }));
+    (l, ids) => ({ tag: p.tag[l], address: p.address[l], description: p.description[l], highlights: p.highlights.map((h, i) => ({ id: ids[i], icon: h.icon, text: h.text[l] })) }));
   propIds[p.slug] = r.id;
   if (r.created) made++;
 }
-// Phòng: highlights là mảng có ô dịch; khi cập nhật ngôn ngữ khác Payload giữ id từng dòng, nên ghi lại cả mảng là đúng
 for (const rt of ROOM_TYPES) {
   const exists = await payload.find({ collection: 'room-types', where: { and: [{ slug: { equals: rt.slug } }, { property: { equals: propIds[rt.property] } }] }, limit: 1 });
   if (exists.docs[0]) continue;
@@ -44,7 +46,7 @@ for (const t of TREATMENTS) {
 }
 for (const pg of ALL_PAGES) {
   const r = await upsert('pages', pg.slug, { status: 'review' },
-    (l) => ({ title: pg.title[l], intro: pg.intro[l], sections: pg.sections.map((s) => ({ heading: s.h[l], body: s.body[l] })) }));
+    (l, ids) => ({ title: pg.title[l], intro: pg.intro[l], sections: pg.sections.map((s, i) => ({ id: ids[i], heading: s.h[l], body: s.body[l] })) }));
   if (r.created) made++;
 }
 await payload.updateGlobal({ slug: 'site-settings', locale: 'vi', data: { officeAddress: COMPANY.office.vi, tagline: COMPANY.tagline.vi } as never });
