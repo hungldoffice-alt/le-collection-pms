@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-130',
+    date: '2026-12-26',
+    title: 'Huỷ muộn, không đến: không còn bỏ sót phí khi quên nhập',
+    prs: '[130]',
+    items: [
+      { kind: 'Thay đổi', text: 'Khi chính sách của đặt phòng có phí huỷ hoặc phí không đến, lệnh huỷ và lệnh đánh dấu không đến phải ghi rõ số phí thu. Thiếu số phí thì hệ thống từ chối và báo số phí theo chính sách, đặt phòng giữ nguyên. Trước đây, một lệnh gửi thiếu số phí vẫn huỷ được mà không thu đồng nào.', roles: [FO, MG, AC] },
+      { kind: 'Lưu ý', text: 'Màn hình huỷ và màn hình khách không đến vẫn làm như cũ vì luôn điền sẵn số phí theo chính sách. Huỷ trong hạn miễn phí không đổi. Miễn hoặc giảm phí vẫn cần người có quyền, và miễn theo sự kiện bất khả kháng vẫn như trước.', roles: [FO, MG] },
+      { kind: 'Lưu ý', text: 'Kiểm toán đêm đánh dấu không đến hàng loạt không đổi: đặt phòng không có cọc thì không thu phí. Đặt phòng đã huỷ từ trước không bị ghi thêm phí.', roles: [FO, MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-26-128',
     date: '2026-12-26',
     title: 'Sổ cái, sổ công nợ: số dư cuối kỳ luôn tính đủ mọi dòng',

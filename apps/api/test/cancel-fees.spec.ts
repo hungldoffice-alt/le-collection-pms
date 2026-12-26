@@ -61,7 +61,8 @@ describe('Phí huỷ và phí không đến', () => {
     expect(log.after).toMatchObject({ fee: '0', policyFee: q.amount });
   });
 
-  it('không đến thu theo số đêm của chính sách; bỏ trống phí thì không thu như trước', async () => {
+  // 26/12/2026 (QĐ-04): trước đây bỏ trống phí thì đánh dấu được mà không thu. Nay chính sách có phí mà thiếu số phí thì bị từ chối.
+  it('không đến thu theo số đêm của chính sách; bỏ trống phí thì bị từ chối, đặt phòng còn nguyên', async () => {
     const r = await book(bd, 3, flex);
     const q = (await fo.get(`/api/reservations/${r.id}/cancel-fee?kind=NO_SHOW`).expect(200)).body;
     expect(q.nights).toBe(2);
@@ -69,7 +70,9 @@ describe('Phí huỷ và phí không đến', () => {
     expect((await feeLines(r.id))[0].gross).toBe(BigInt(q.amount));
 
     const r2 = await book(bd, 1, flex);
-    await fo.post(`/api/reservations/${r2.id}/no-show`).send({}).expect(201);
+    const miss = await fo.post(`/api/reservations/${r2.id}/no-show`).send({}).expect(400);
+    expect(miss.body.message).toMatch(/Chưa đánh dấu không đến được: chính sách thu/);
     expect(await feeLines(r2.id)).toHaveLength(0);
+    expect((await ctx.prisma.reservation.findUniqueOrThrow({ where: { id: r2.id } })).status).toBe('CONFIRMED');
   });
 });

@@ -50,7 +50,7 @@ describe('Mã giá, dịch vụ, đồ thất lạc, ngoại tệ', () => {
     const { checkIn: c2, checkOut: o2 } = window(1);
     const r2 = await freeRoom(c2, o2);
     await a.post('/api/reservations').send({ propertyId: P, guest: { fullName: 'Sai mã giá' }, checkIn: c2, checkOut: o2, ratePlanId: other.id, rooms: [{ roomId: r2.id }] }).expect(400);
-    await a.post(`/api/reservations/${res.id}/cancel`).send({ reason: 'dọn dữ liệu thử' }).expect(201);
+    await a.post(`/api/reservations/${res.id}/cancel`).send({ reason: 'dọn dữ liệu thử', feeAmount: '0' }).expect(201);
   });
 
   it('dịch vụ đặc biệt: đặt kèm phòng, danh sách việc trong ngày, làm xong thì ghi folio một lần', async () => {

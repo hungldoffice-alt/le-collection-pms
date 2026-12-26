@@ -34,5 +34,5 @@ test('Lịch phòng: kính lúp tìm khách, số phòng ngay trên lịch', asy
   await box.press('Escape');
   await expect(find).toHaveCount(0);
   await expect(page.locator('[data-found]')).toHaveCount(0);
-  for (const id of [a, b]) await json(await api.post(`reservations/${id}/cancel`, { data: { reason: 'dọn dữ liệu thử' } }), 201);
+  for (const id of [a, b]) await json(await api.post(`reservations/${id}/cancel`, { data: { reason: 'dọn dữ liệu thử', feeAmount: '0' } }), 201);
 });
