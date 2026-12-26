@@ -74,7 +74,7 @@ export const CONFIRM_RULES = {
   'fnb.breakfast_uncheck': { level: 1, label: 'Bỏ lượt ăn sáng đã soát' },
   'ch.void': { level: 2, label: 'Huỷ dòng phí, dòng thanh toán' },
   'ch.rebate': { level: 2, label: 'Điều chỉnh giảm' },
-  'ch.refund': { level: 2, label: 'Hoàn tiền mặt cho khách' },
+  'ch.refund': { level: 2, label: 'Hoàn tiền cho khách' },
   'pos.discount': { level: 2, label: 'Giảm giá hoá đơn' },
   'pos.void': { level: 2, label: 'Huỷ món' },
   'pos.check_void': { level: 2, label: 'Huỷ cả order đã có món' },

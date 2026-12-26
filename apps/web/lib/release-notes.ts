@@ -39,6 +39,17 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: '2026-12-26-123',
+    date: '2026-12-26',
+    title: 'Hoàn tiền: không vượt số đã thu, luôn ghi lý do',
+    prs: '[123]',
+    items: [
+      { kind: 'Thay đổi', text: 'Hoàn tiền cho khách không được vượt số tiền folio đó đã thu, sau khi trừ các khoản đã huỷ và đã hoàn. Vượt thì hệ thống từ chối và báo số còn hoàn được. Tiền thu ở folio nào thì hoàn ở folio đó.', roles: [FO, AC, MG, FNB, SPA] },
+      { kind: 'Thay đổi', text: 'Hoàn bằng chuyển khoản, thẻ, ví cũng phải ghi lý do từ 10 ký tự, như hoàn tiền mặt. Màn hình sẽ hỏi lý do trước khi ghi.', roles: [FO, AC, MG, FNB, SPA] },
+      { kind: 'Lưu ý', text: 'Khoản chuyển công nợ, phiếu quà tặng và điểm thưởng không tính là tiền đã thu để hoàn. Khách đã trả phòng thì hoàn ở folio "Điều chỉnh sau trả phòng", trong số tiền cả đặt phòng đã thu. Hoàn tiền vẫn do một người làm, mỗi lần đều ghi nhật ký.', roles: [FO, AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-26-122',
     date: '2026-12-26',
     title: 'Sửa lỗi hiếm: vài bản ghi bị từ chối vì mã nội bộ bị nhận nhầm là số thẻ',
