@@ -4,10 +4,16 @@ import type { InboxItem, ReservationList } from '@/lib/api';
 import { PROPERTY_COOKIE } from '@/lib/property-pages';
 import { api } from '@/lib/server-api';
 
-/** Chọn cơ sở làm việc ở thanh trên; chuỗi rỗng = toàn chuỗi */
+/**
+ * Ghi nhớ cơ sở làm việc (chọn ở thanh trên, hoặc chủ động mở trang của một cơ sở); chuỗi rỗng = toàn chuỗi.
+ * Chỉ ghi nhớ cơ sở mà máy chủ xác nhận tài khoản này được vào: GET /properties đã lọc theo tài khoản. Cơ sở lạ thì giữ nguyên lựa chọn cũ.
+ */
 export async function setPropertyAction(id: string) {
-  if (id && /^[A-Z0-9_]{2,40}$/.test(id)) (await cookies()).set(PROPERTY_COOKIE, id, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
-  else (await cookies()).delete(PROPERTY_COOKIE);
+  if (!id) return void (await cookies()).delete(PROPERTY_COOKIE);
+  if (!/^[A-Z0-9_]{2,40}$/.test(id)) return;
+  const mine = await api<{ id: string }[]>('/properties').catch(() => null);
+  if (!mine?.some((p) => p.id === id)) return;
+  (await cookies()).set(PROPERTY_COOKIE, id, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
 }
 
 /** Việc cần làm của tài khoản ở các cơ sở đang xem (chỉ đếm việc thuộc vai trò của mình) */

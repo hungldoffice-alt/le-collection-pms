@@ -10,6 +10,7 @@ import { BrandMark } from '@/components/pms/brand';
 import { CopilotButton } from '@/components/pms/copilot';
 import { BusinessDate, CommandPalette, InboxBell, PropertySwitcher, QuickCreate, UserMenu, type ShellProperty } from '@/components/pms/topbar';
 import type { Me } from '@/lib/api';
+import { PropertyRemember } from '@/components/pms/property-remember';
 import { PROPERTY_COOKIE, SIDEBAR_COOKIE } from '@/lib/property-pages';
 import { isStaffView } from '@/lib/modules';
 import { StaffHomeButton } from '@/components/pms/staff-home';
@@ -115,6 +116,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <>
                   <Suspense>
                     <PropertySwitcher properties={mine} current={current?.id ?? ''} chain={chain} wanted={wanted} />
+                    <PropertyRemember properties={mine.map((p) => ({ id: p.id, name: p.name }))} />
                   </Suspense>
                   {current && <BusinessDate properties={mine} current={current} />}
                   <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
