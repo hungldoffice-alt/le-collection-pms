@@ -131,6 +131,19 @@ export class SettlementDto {
   @IsOptional() @IsString() @MaxLength(80) nonCashPaymentRef?: string;
   /** Phase 96: xác nhận trả tiền mặt hoá đơn từ 5 triệu (mất khấu trừ thuế) */
   @IsOptional() @IsBoolean() acknowledgeCashNonDeductible?: boolean;
+  /** Xác nhận vẫn trả các hoá đơn đã chọn dù sổ cái cho thấy nhà cung cấp đang có tiền đã trả chưa gắn hoá đơn (dấu hiệu trả trùng) */
+  @IsOptional() @IsBoolean() acknowledgeUnlinkedPayment?: boolean;
+}
+
+/** Ghi nhận hoá đơn đã trả bằng một khoản chi đã ghi từ trước (trả trước, trả theo cách cũ không chỉ rõ hoá đơn, trả nhiều lần) */
+export class AttachInvoicesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @IsUUID('all', { each: true }) purchaseInvoiceIds: string[];
+  @IsOptional() @IsString() @MaxLength(80) nonCashPaymentRef?: string;
+  @IsOptional() @IsBoolean() acknowledgeCashNonDeductible?: boolean;
+}
+
+export class SupplierPayablesQuery {
+  @IsOptional() @IsString() propertyId?: string;
 }
 
 export class NonCashRefDto {

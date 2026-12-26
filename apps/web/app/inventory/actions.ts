@@ -20,7 +20,16 @@ export const createItem = async (body: Record<string, unknown>) => withNotice(ru
 export const updateItem = async (id: string, body: Record<string, unknown>) => withNotice(run(() => send(`/stock-items/${id}`, 'PATCH', body)), (d) => `Đã cập nhật vật tư${tag(d, body)}`);
 export const createWarehouse = async (body: Record<string, unknown>) => withNotice(run(() => send<{ code: string }>('/warehouses', 'POST', body)), (d) => `Đã thêm kho${tag(d, body)}`);
 export const createDoc = async (body: Record<string, unknown>) => withNotice(run(() => send<{ id: string; docNo: string }>('/stock-docs', 'POST', body)), (d) => `Đã ghi phiếu kho ${d?.docNo ?? ''}`);
-export const cancelDoc = async (id: string, reason: string) => withNotice(run(() => send<{ docNo: string }>(`/stock-docs/${id}/cancel`, 'POST', { reason })), (d) => [`Đã huỷ phiếu kho, phiếu đảo ${d?.docNo ?? ''}`, `Lý do: ${reason}`]);
+/** Huỷ phiếu kho. Phiếu nhập có hoá đơn đã trả thì nói rõ tiền đã trả nay ở đâu và bút toán loại thuế (nếu có) đã đảo theo. */
+export const cancelDoc = async (id: string, reason: string) =>
+  withNotice(run(() => send<{ docNo: string; vatAdjustmentReversals?: string[]; paidVoucherNos?: string[] }>(`/stock-docs/${id}/cancel`, 'POST', { reason })), (d) => [
+    `Đã huỷ phiếu kho, phiếu đảo ${d?.docNo ?? ''}`,
+    [
+      `Lý do: ${reason}`,
+      d?.vatAdjustmentReversals?.length && `Bút toán loại thuế khỏi khấu trừ của hoá đơn đã đảo theo (${d.vatAdjustmentReversals.join(', ')})`,
+      d?.paidVoucherNos?.length && `Hoá đơn của phiếu đã được trả bằng ${d.paidVoucherNos.join(', ')}: số tiền đó nay là tiền đã trả chưa gắn hoá đơn của nhà cung cấp, xem ở Kế toán, thẻ Công nợ`,
+    ].filter(Boolean).join('. '),
+  ]);
 export const createRequest = async (body: Record<string, unknown>) => withNotice(run(() => send<{ requestNo: string }>('/purchase-requests', 'POST', body)), (d) => `Đã gửi đề nghị mua hàng ${d?.requestNo ?? ''}`);
 export const decideRequest = async (id: string, decision: 'APPROVE' | 'REJECT', note?: string) => withNotice(run(() => send(`/purchase-requests/${id}/decide`, 'POST', { decision, note })), (d) => `Đã ${decision === 'APPROVE' ? 'duyệt' : 'từ chối'} đề nghị mua hàng${tag(d)}`);
 export const cancelRequest = async (id: string) => withNotice(run(() => send(`/purchase-requests/${id}/cancel`, 'POST')), (d) => `Đã huỷ đề nghị mua hàng${tag(d)}`);

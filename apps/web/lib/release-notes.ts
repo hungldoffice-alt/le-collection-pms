@@ -26,6 +26,23 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-139',
+    date: '2026-12-26',
+    title: 'Trả nhà cung cấp theo hoá đơn, hoá đơn hiện Đã trả ngày nào',
+    prs: '[139]',
+    items: [
+      { kind: 'Mới', text: 'Trả nhà cung cấp theo hoá đơn: ở Kế toán, thẻ Công nợ, chọn nhà cung cấp thì phần mềm hiện các hoá đơn chưa trả. Tích hoá đơn được trả, phần mềm tự cộng số tiền, hỏi lại rồi mới ghi. Hoá đơn đã tích được ghi Đã trả kèm ngày và số chứng từ, không trả lần hai được.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Thẻ Mua vào hiện từng hoá đơn Đã trả ngày nào, bằng chứng từ nào, hoặc Chưa trả, quá hạn. Dòng tổng có số hoá đơn chưa trả và tổng tiền.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Hoá đơn từ 5 triệu đồng: trả chuyển khoản phải gõ số chứng từ chuyển khoản. Trả tiền mặt thì phần mềm báo trước thuế GTGT đầu vào không được khấu trừ, kế toán xác nhận rồi mới ghi.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Trả trước, trả một phần: không tích hoá đơn, gõ số tiền. Phần mềm hỏi lại và ghi là khoản trả không gắn hoá đơn. Khi đã trả đủ cho hoá đơn nào thì tích hoá đơn đó rồi bấm Ghi nhận đã trả: hoá đơn được ghi đã trả theo chứng từ chi cũ, không ghi thêm tiền.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Các khoản trả nhà cung cấp đã ghi theo cách cũ không gắn với hoá đơn nào, phần mềm không tự đánh dấu. Chọn nhà cung cấp, phần mềm báo số tiền đã trả mà chưa gắn hoá đơn. Kế toán tích các hoá đơn đã trả rồi bấm Ghi nhận đã trả, không trả lần nữa.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Đảo phiếu chi trả nhà cung cấp ở Sổ nhật ký thì các hoá đơn đã ghi trả bằng chứng từ đó trở lại Chưa trả, bút toán thuế đi kèm được đảo theo.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Huỷ một hoá đơn mua vào đã trả, hoặc huỷ phiếu nhập kho có hoá đơn đã trả: phần mềm báo rõ số tiền đã trả nay là tiền đã trả chưa gắn hoá đơn, gắn được vào hoá đơn thay thế bằng Ghi nhận đã trả. Hoá đơn từ 5 triệu đồng đã trả tiền mặt thì bút toán thuế đi kèm được đảo theo.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Chứng từ ghi sổ của hoá đơn mua vào không đảo ở Sổ nhật ký được nữa. Hoá đơn nhập tay: bấm Huỷ ở dòng hoá đơn, thẻ Mua vào. Hoá đơn ghi từ phiếu nhập kho: huỷ phiếu nhập ở Kho. Làm vậy hoá đơn và sổ cái luôn khớp nhau.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Một hoá đơn trả nhiều lần: phần mềm chưa theo dõi từng lần trả. Các lần trả ghi không gắn hoá đơn, lần cuối trả đủ thì tích hoá đơn và bấm Ghi nhận đã trả.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-26-138',
     date: '2026-12-26',
     title: 'Thu tiền đối tác chỉ lập ở Công nợ phải thu, có nút huỷ phiếu thu',

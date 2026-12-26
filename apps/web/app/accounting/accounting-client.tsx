@@ -222,7 +222,18 @@ export function JournalList({ entries, names, showProp }: { entries: GlEntryRow[
                       {e.source === 'AR_RECEIPT' ? 'Chứng từ của phiếu thu công nợ: huỷ bằng nút Huỷ phiếu thu để hoá đơn đã cấn được mở lại cùng lúc.' : 'Chênh lệch tỷ giá khi cấn trừ công nợ: bấm Huỷ cấn trừ ở phiếu thu, phần mềm tự ghi bút toán ngược.'}
                       <div><Link href="/ar?tab=receipts" className={cn(ui.link, '-ml-2')}>Mở Công nợ phải thu, thẻ Thu tiền, cấn trừ</Link></div>
                     </div>
-                  ) : <ReverseButton id={e.id} date={e.postingDate.slice(0, 10)} />)}
+                  ) : e.source === 'PURCHASE' || e.source === 'NONCASH_VAT' ? (
+                    // Chứng từ ghi sổ của hoá đơn đầu vào và bút toán loại thuế đi theo hoá đơn: máy chủ từ chối đảo ở đây
+                    <div className="font-sans text-sm text-muted-foreground">
+                      {e.source === 'PURCHASE' ? 'Chứng từ ghi sổ của hoá đơn đầu vào: huỷ bằng nút Huỷ ở dòng hoá đơn, bút toán được đảo theo.' : 'Bút toán loại thuế GTGT khỏi khấu trừ của hoá đơn trả tiền mặt: đảo phiếu chi đã trả hoá đơn đó hoặc huỷ hoá đơn, bút toán này được đảo theo.'}
+                      {e.source === 'PURCHASE' && <div><Link href={`/accounting?tab=purchases&from=${e.postingDate.slice(0, 10)}&to=${e.postingDate.slice(0, 10)}`} className={cn(ui.link, '-ml-2')}>Mở thẻ Mua vào ngày {fmtDate(e.postingDate)}</Link></div>}
+                    </div>
+                  ) : (
+                    <>
+                      <ReverseButton id={e.id} date={e.postingDate.slice(0, 10)} />
+                      {(e.voucherType === 'PC' || e.voucherType === 'BN') && e.lines.some((l) => l.accountCode.startsWith('331') && l.debit !== '0') && <p className="font-sans text-xs text-muted-foreground">Phiếu chi trả nhà cung cấp: đảo thì các hoá đơn đã ghi trả bằng chứng từ này trở lại chưa trả.</p>}
+                    </>
+                  ))}
                 </div>
               )}
             </li>

@@ -1,23 +1,22 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { CapexMilestoneStatus, NormalSide, Prisma, PurchaseInvoiceStatus, PurchaseMatchStatus } from '@lc/db';
-import { addDays, deductibilityOnCreate, deductibilityOnPay, fromDbDate, NONCASH_THRESHOLD_VND, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, deductibilityOnCreate, deductibilityOnPay, formatVnd, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccountingService, readBook } from './accounting.service';
-import { ApproveVarianceDto, CancelInvoiceDto, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
+import { ApproveVarianceDto, AttachInvoicesDto, CancelInvoiceDto, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
 import { matchManualInvoiceTx, readyForPayment } from './three-way-match';
 import { LedgerService } from './ledger.service';
+import { nextNonCashVatRefTx, noncashThreshold, openPaymentsTx, retentionHeldTx, reversedInvoiceVouchersTx, reverseNonCashVatTx, SRC_NONCASH_VAT, SRC_PURCHASE, SRC_SETTLEMENT, supplierPositionTx, unpaidInvoiceCountTx, unpaidInvoicesTx } from './purchase-payment';
+
+export { noncashThreshold, SRC_NONCASH_VAT } from './purchase-payment';
 
 /** Tài khoản được ghi Nợ từ hoá đơn mua vào: vật tư, hàng hoá, TSCĐ, XDCB, chi phí trả trước, chi phí SXKD, chi phí khác. */
 const PURCHASE_PREFIXES = ['152', '153', '154', '156', '211', '213', '241', '242', '621', '622', '627', '632', '641', '642', '811'];
 const CASH = { CASH: '1111', BANK: '1121' } as const;
 export const NO_PARTNER = 'NONE';
-
-/** Phase 96: ngưỡng hoá đơn mua vào phải thanh toán không dùng tiền mặt (VND, gồm thuế). Đổi bằng TAX_NONCASH_THRESHOLD_VND. */
-export const noncashThreshold = () => (process.env.TAX_NONCASH_THRESHOLD_VND ? BigInt(process.env.TAX_NONCASH_THRESHOLD_VND) : NONCASH_THRESHOLD_VND);
-export const SRC_NONCASH_VAT = 'NONCASH_VAT';
 
 type PartnerKey = { partnerType: string | null; partnerId: string | null };
 const key = (p: PartnerKey) => `${p.partnerType ?? NO_PARTNER}:${p.partnerId ?? ''}`;
@@ -62,12 +61,21 @@ export class PayablesService {
 
   // ------------------------------------------------------------ hoá đơn đầu vào
 
-  invoices(from: string, to: string, propertyId?: string, supplierId?: string) {
-    return this.prisma.purchaseInvoice.findMany({
+  /** Hoá đơn đầu vào trong kỳ, kèm số chứng từ chi đã trả hoá đơn (nếu khoản trả có gắn hoá đơn). */
+  async invoices(from: string, to: string, propertyId?: string, supplierId?: string) {
+    const list = await this.prisma.purchaseInvoice.findMany({
       where: { postingDate: { gte: toDbDate(from), lte: toDbDate(to) }, propertyId, supplierId },
       include: { supplier: { select: { code: true, name: true, taxCode: true } } },
       orderBy: [{ postingDate: 'asc' }, { createdAt: 'asc' }],
       take: 2000,
+    });
+    const entryIds = [...new Set(list.flatMap((i) => (i.paidEntryId ? [i.paidEntryId] : [])))];
+    const vouchers = entryIds.length ? await this.prisma.glEntry.findMany({ where: { id: { in: entryIds } }, select: { id: true, voucherNo: true, propertyId: true } }) : [];
+    const by = new Map(vouchers.map((v) => [v.id, v]));
+    // paidVoucherPropertyId: cơ sở đứng tên chứng từ chi (null = văn phòng công ty), để màn hình mở đúng chứng từ ở Sổ nhật ký
+    return list.map((i) => {
+      const v = i.paidEntryId ? by.get(i.paidEntryId) : undefined;
+      return { ...i, paidVoucherNo: v?.voucherNo ?? null, paidVoucherPropertyId: v?.propertyId ?? null };
     });
   }
 
@@ -111,7 +119,7 @@ export class PayablesService {
         propertyId: dto.propertyId,
         description: `Mua hàng ${supplier.name}: ${desc}`,
         counterparty: supplier.name,
-        source: 'PURCHASE',
+        source: SRC_PURCHASE,
         sourceRef: `PI:${id}`,
         actor: u.username,
         lines: [
@@ -166,22 +174,30 @@ export class PayablesService {
     return this.invoice(id);
   }
 
+  /** Hoá đơn được chỉ định trả: đúng nhà cung cấp, còn hiệu lực, không lệch đối chiếu chưa duyệt, mốc công trình đã nghiệm thu. */
+  private async assertInvoicesReady(tx: Prisma.TransactionClient, supplierId: string, invoiceIds?: string[]) {
+    if (!invoiceIds?.length) return;
+    const list = await tx.purchaseInvoice.findMany({ where: { id: { in: invoiceIds } }, select: { id: true, serial: true, invoiceNo: true, supplierId: true, status: true, matchStatus: true, glEntryId: true } });
+    if (list.length !== new Set(invoiceIds).size) throw new BadRequestException('Có hoá đơn không tồn tại');
+    for (const i of list) {
+      if (i.supplierId !== supplierId) throw new BadRequestException(`Hoá đơn ${i.serial}/${i.invoiceNo} của nhà cung cấp khác`);
+      if (!readyForPayment(i)) throw new ConflictException(`Hoá đơn ${i.serial}/${i.invoiceNo} ${i.status !== 'POSTED' ? 'đã huỷ' : 'lệch đối chiếu PO / nhập kho, chờ quản lý duyệt chênh lệch'}`);
+    }
+    // chứng từ ghi sổ của hoá đơn đã bị đảo ở Sổ nhật ký: sổ cái không còn công nợ của hoá đơn đó
+    const reversed = await reversedInvoiceVouchersTx(tx, list);
+    const gone = list.find((i) => reversed.has(i.id));
+    if (gone) throw new ConflictException({ code: 'INVOICE_VOUCHER_REVERSED', message: `Hoá đơn ${gone.serial}/${gone.invoiceNo}: chứng từ ghi sổ đã bị đảo (${reversed.get(gone.id)}), sổ cái không còn công nợ của hoá đơn này để trả` });
+    // Phase 85: hoá đơn nhà thầu gắn mốc công trình chưa nghiệm thu
+    const pend = await tx.capexMilestone.findFirst({ where: { purchaseInvoiceId: { in: invoiceIds }, status: CapexMilestoneStatus.PENDING }, select: { name: true, project: { select: { code: true } } } });
+    if (pend) throw new ConflictException(`Hoá đơn gắn mốc "${pend.name}" của dự án ${pend.project.code} chưa có biên bản nghiệm thu: chưa trả được`);
+  }
+
   /**
    * Chặn trả NCC khi còn hoá đơn lệch chưa duyệt: khoản trả không vượt công nợ 331 của NCC trừ tổng hoá đơn đang lệch.
    * Nếu chỉ định hoá đơn được trả thì mọi hoá đơn đó phải sẵn sàng thanh toán.
    */
   private async assertPayable(tx: Prisma.TransactionClient, supplierId: string, amount: bigint, invoiceIds?: string[]) {
-    if (invoiceIds?.length) {
-      const list = await tx.purchaseInvoice.findMany({ where: { id: { in: invoiceIds } }, select: { id: true, serial: true, invoiceNo: true, supplierId: true, status: true, matchStatus: true } });
-      if (list.length !== new Set(invoiceIds).size) throw new BadRequestException('Có hoá đơn không tồn tại');
-      for (const i of list) {
-        if (i.supplierId !== supplierId) throw new BadRequestException(`Hoá đơn ${i.serial}/${i.invoiceNo} của nhà cung cấp khác`);
-        if (!readyForPayment(i)) throw new ConflictException(`Hoá đơn ${i.serial}/${i.invoiceNo} ${i.status !== 'POSTED' ? 'đã huỷ' : 'lệch đối chiếu PO / nhập kho, chờ quản lý duyệt chênh lệch'}`);
-      }
-      // Phase 85: hoá đơn nhà thầu gắn mốc công trình chưa nghiệm thu
-      const pend = await tx.capexMilestone.findFirst({ where: { purchaseInvoiceId: { in: invoiceIds }, status: CapexMilestoneStatus.PENDING }, select: { name: true, project: { select: { code: true } } } });
-      if (pend) throw new ConflictException(`Hoá đơn gắn mốc "${pend.name}" của dự án ${pend.project.code} chưa có biên bản nghiệm thu: chưa trả được`);
-    }
+    await this.assertInvoicesReady(tx, supplierId, invoiceIds);
     const held = await tx.purchaseInvoice.aggregate({
       where: {
         supplierId, status: PurchaseInvoiceStatus.POSTED,
@@ -202,26 +218,88 @@ export class PayablesService {
     if (amount > payable) throw new ConflictException(`Nhà cung cấp còn ${heldTotal} ₫ hoá đơn lệch đối chiếu chưa được duyệt, gắn mốc công trình chưa nghiệm thu hoặc tiền giữ lại bảo hành chưa đến hạn trả: chỉ trả được tối đa ${payable > 0n ? payable : 0n} ₫`);
   }
 
-  /** Huỷ hoá đơn đã nhập: lập bút toán đảo ở ngày chỉ định (kỳ cũ đã khoá thì ghi vào kỳ đang mở). */
+  /**
+   * Huỷ hoá đơn đã nhập: lập bút toán đảo ở ngày chỉ định (kỳ cũ đã khoá thì ghi vào kỳ đang mở).
+   * Hoá đơn từ ngưỡng đã trả tiền mặt có thêm bút toán loại thuế khỏi khấu trừ (Nợ TK chi phí, Có 1331): bút toán đó được đảo theo,
+   * nếu không sổ cái còn treo phần thuế của một hoá đơn đã huỷ. Dấu đã trả trên hoá đơn giữ nguyên để còn lần ra chứng từ chi; số
+   * tiền đã trả thành tiền chưa gắn hoá đơn (gắn được vào hoá đơn thay thế bằng Ghi nhận đã trả).
+   */
   async cancelInvoice(id: string, dto: CancelInvoiceDto, u: AuthUser) {
     const inv = await this.invoice(id);
     this.acc.assertScope(u, inv.propertyId);
     if (inv.status === PurchaseInvoiceStatus.CANCELLED) throw new ConflictException('Hoá đơn đã huỷ');
     if (inv.stockDocId) throw new ConflictException('Hoá đơn ghi từ phiếu nhập kho: huỷ phiếu nhập ở phân hệ Kho để trả hàng và đảo bút toán');
     if (dto.postingDate < fromDbDate(inv.postingDate)) throw new BadRequestException('Ngày huỷ không trước ngày ghi sổ hoá đơn');
-    await this.prisma.$transaction(async (tx) => {
+    const out = await this.prisma.$transaction(async (tx) => {
+      // khoá dòng hoá đơn rồi mới đọc trạng thái: một lần trả đang ghi dở xong trước, lần huỷ này thấy đúng bút toán loại thuế của nó
+      const [cur] = await tx.$queryRaw<{ status: string; tax: string; paid_entry_id: string | null }[]>`SELECT status::text AS status, tax_deductibility::text AS tax, paid_entry_id FROM purchase_invoices WHERE id = ${id}::uuid FOR UPDATE`;
+      if (cur?.status !== PurchaseInvoiceStatus.POSTED) throw new ConflictException('Hoá đơn đã huỷ');
       const r = await this.ledger.reverseTx(tx, inv.glEntryId as string, dto.postingDate as IsoDate, `huỷ hoá đơn ${inv.serial}/${inv.invoiceNo}: ${dto.reason}`, u.username);
-      const n = await tx.purchaseInvoice.updateMany({ where: { id, status: PurchaseInvoiceStatus.POSTED }, data: { status: PurchaseInvoiceStatus.CANCELLED, cancelEntryId: r.id, cancelReason: dto.reason } });
+      const adjusted = cur.tax === 'NON_DEDUCTIBLE_TAX_ADJUSTMENT';
+      const vatReversal = adjusted ? await reverseNonCashVatTx(tx, this.ledger, id, dto.postingDate as IsoDate, `huỷ hoá đơn ${inv.serial}/${inv.invoiceNo}`, u.username) : null;
+      const n = await tx.purchaseInvoice.updateMany({
+        where: { id, status: PurchaseInvoiceStatus.POSTED },
+        data: { status: PurchaseInvoiceStatus.CANCELLED, cancelEntryId: r.id, cancelReason: dto.reason, ...(adjusted ? { taxDeductibility: deductibilityOnCreate(inv.total, noncashThreshold()) } : {}) },
+      });
       if (n.count !== 1) throw new ConflictException('Hoá đơn đã huỷ');
-      await this.audit.log(tx, { actor: u.username, propertyId: inv.propertyId, action: 'purchase_invoice.cancel', entity: 'purchase_invoice', entityId: id, after: { reason: dto.reason, reversal: r.voucherNo }, sensitive: true });
+      await this.audit.log(tx, { actor: u.username, propertyId: inv.propertyId, action: 'purchase_invoice.cancel', entity: 'purchase_invoice', entityId: id, after: { reason: dto.reason, reversal: r.voucherNo, vatAdjustmentReversal: vatReversal ?? undefined }, sensitive: true });
+      const paidBy = cur.paid_entry_id ? await tx.glEntry.findUnique({ where: { id: cur.paid_entry_id }, select: { voucherNo: true, reversedBy: { select: { id: true } } } }) : null;
+      return { vatReversal, paidVoucherNo: paidBy && !paidBy.reversedBy ? paidBy.voucherNo : null };
     });
-    return this.invoice(id);
+    // vatAdjustmentReversal: số chứng từ đảo bút toán loại thuế (nếu có). paidVoucherNo: chứng từ chi đã trả hoá đơn này còn hiệu lực,
+    // tiền của nó nay là tiền đã trả chưa gắn hoá đơn. Màn hình dùng hai giá trị này để nói rõ việc vừa làm.
+    return { ...(await this.invoice(id)), vatAdjustmentReversal: out.vatReversal, paidVoucherNo: out.paidVoucherNo };
   }
 
-  // ------------------------------------------------------------ thu / trả công nợ
+  // ------------------------------------------------------------ trả nhà cung cấp
+
+  /**
+   * Dữ liệu cho khung Trả nhà cung cấp: vị thế công nợ so với sổ cái (còn phải trả, tổng hoá đơn chưa trả, tiền đã trả chưa gắn
+   * hoá đơn), hoá đơn chưa trả để tích, và các chứng từ chi có thể đứng tên khi ghi nhận hoá đơn đã trả bằng khoản chi trước đó.
+   * Vị thế tính toàn công ty; hoá đơn và chứng từ lọc theo cơ sở đang chọn.
+   */
+  async supplierPayables(supplierId: string, propertyId: string | undefined, u: AuthUser) {
+    this.acc.assertScope(u, propertyId);
+    const supplier = await this.prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true, code: true, name: true, bankAccount: true, paymentTermDays: true } });
+    if (!supplier) throw new NotFoundException('Không có nhà cung cấp');
+    const db = this.prisma as unknown as Prisma.TransactionClient;
+    const [position, invoices, invoiceCount, payments] = await Promise.all([supplierPositionTx(db, supplierId), unpaidInvoicesTx(db, supplierId, propertyId), unpaidInvoiceCountTx(db, supplierId, propertyId), openPaymentsTx(db, supplierId)]);
+    // Số dư sổ cái và tổng hoá đơn chưa trả chỉ có nghĩa khi tính toàn công ty (khoản chi ghi ở văn phòng công ty trả được hoá đơn
+    // của cơ sở), nên chỉ người có quyền sổ sách toàn công ty mới thấy. Người chỉ có quyền ở một cơ sở thấy hoá đơn, chứng từ của cơ
+    // sở mình và một con số: tiền đã trả chưa gắn hoá đơn, để không trả trùng khoản đã được trả ở nơi khác.
+    const all = this.chainWide(u);
+    return {
+      supplier,
+      ledgerBalance: all ? position.balance : null,
+      unpaidTotal: all ? position.unpaidTotal : null,
+      retentionOnPaid: all ? position.retentionOnPaid : null,
+      /** sổ cái còn công nợ không có hoá đơn trong phần mềm (số dư đầu kỳ, mua tài sản ghi nợ, tiền giữ lại đã đến hạn) */
+      unbilled: all ? (position.unlinked < 0n ? -position.unlinked : 0n) : null,
+      unlinked: position.unlinked > 0n ? position.unlinked : 0n,
+      threshold: noncashThreshold(),
+      invoices,
+      /** tổng số hoá đơn chưa trả theo cơ sở đang lọc; lớn hơn invoices.length là danh sách đã bị cắt */
+      invoiceCount,
+      payments: propertyId ? payments.filter((p) => p.propertyId === propertyId) : payments,
+    };
+  }
+
+  /** Người dùng có quyền sổ sách toàn công ty (xem được số liệu của mọi cơ sở) */
+  private chainWide(u: AuthUser) {
+    try {
+      this.acc.assertScope(u, undefined);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   /**
    * Trả nhà cung cấp: Nợ 331 (NCC), Có 111/112.
+   * Có chỉ định hoá đơn (`purchaseInvoiceIds`): số tiền phải bằng đúng tổng các hoá đơn đó (trừ tiền giữ lại bảo hành chưa đến hạn),
+   * hoá đơn chưa từng được trả, và các hoá đơn được ghi "đã trả" bằng chứng từ này. Sổ cái cho thấy nhà cung cấp đang có tiền đã
+   * trả chưa gắn hoá đơn thì phải xác nhận (dấu hiệu trả trùng). Không chỉ định hoá đơn: khoản trả trước, trả một phần, trả tiền
+   * giữ lại bảo hành hoặc công nợ không có hoá đơn trong phần mềm; không hoá đơn nào được đánh dấu.
    * Thu tiền đối tác không ghi ở đây nữa: lập phiếu thu ở Công nợ phải thu (ArService.createReceipt) để hoá đơn công nợ được
    * cấn trừ. Ghi thẳng Có 131 ở đây thì sổ cái về 0 nhưng hoá đơn vẫn mở: hạn mức, nhắc nợ, khoá tín dụng, sao kê đều tính sai.
    */
@@ -232,26 +310,103 @@ export class PayablesService {
     const name = (await this.prisma.supplier.findUnique({ where: { id: dto.partnerId } }))?.name;
     if (!name) throw new BadRequestException('Không có nhà cung cấp');
     const cash = CASH[dto.method];
-    const description = dto.description?.trim() || `Trả tiền ${name}`;
+    const ids = [...new Set(dto.purchaseInvoiceIds ?? [])];
     const partner = { partnerType: dto.partnerType, partnerId: dto.partnerId };
     const id = await this.prisma.$transaction(async (tx) => {
-      await this.assertPayable(tx, dto.partnerId, amount, dto.purchaseInvoiceIds);
-      const paid = await this.checkNonCash(tx, dto);
+      // khoá các hoá đơn được trả trước khi đọc: hai người cùng trả một hoá đơn thì người sau thấy "đã trả"
+      if (ids.length) await tx.$queryRaw`SELECT id FROM purchase_invoices WHERE id IN (${Prisma.join(ids.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+      await this.assertPayable(tx, dto.partnerId, amount, ids);
+      const picked = await this.assertPickedTx(tx, ids, u);
+      if (picked.length) {
+        if (amount !== picked.reduce((a, i) => a + i.payable, 0n)) throw this.amountMismatch(picked);
+        // Sổ cái là gốc: tổng hoá đơn chưa trả lớn hơn số còn phải trả trên sổ cái nghĩa là đã có tiền trả mà chưa gắn hoá đơn.
+        // Khoản đó có thể chính là tiền của các hoá đơn đang chọn (trả theo cách cũ, hoặc trả trước): hỏi lại trước khi trả lần nữa.
+        const pos = await supplierPositionTx(tx, dto.partnerId);
+        if (pos.unlinked > 0n && !dto.acknowledgeUnlinkedPayment)
+          throw new ConflictException({
+            code: 'SUPPLIER_HAS_UNLINKED_PAYMENT', unlinked: pos.unlinked.toString(),
+            message: `Theo sổ cái (TK 331), ${name} đã được trả ${formatVnd(pos.unlinked)} mà chưa gắn hoá đơn nào${this.chainWide(u) ? `: tổng hoá đơn chưa trả là ${formatVnd(pos.unpaidTotal)} nhưng sổ cái chỉ còn phải trả ${formatVnd(pos.balance > 0n ? pos.balance : 0n)}` : ''}. Nếu khoản đó đã trả cho hoá đơn đang chọn thì dùng "Ghi nhận đã trả", không trả lần nữa. Vẫn trả thì xác nhận.`,
+          });
+      }
+      const paid = this.checkNonCash(picked, dto.method, dto.nonCashPaymentRef, !!dto.acknowledgeCashNonDeductible);
+      const description = dto.description?.trim() || (picked.length ? `Trả tiền ${name}: HĐ ${picked.map((i) => `${i.serial}/${i.invoiceNo}`).join(', ')}`.slice(0, 300) : `Trả tiền ${name}`);
       const e = await this.ledger.postTx(tx, {
         voucherType: dto.method === 'CASH' ? 'PC' : 'BN',
         postingDate: dto.postingDate as IsoDate,
         propertyId: dto.propertyId ?? null,
         description,
         counterparty: name,
-        source: 'SETTLEMENT',
+        source: SRC_SETTLEMENT,
         actor: u.username,
         lines: [{ account: '331', debit: amount, description, ...partner }, { account: cash, credit: amount, description }],
       });
-      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'gl.settlement', entity: 'gl_entry', entityId: e.id, after: { voucherNo: e.voucherNo, partner: name, amount, invoices: dto.purchaseInvoiceIds, nonCashPaymentRef: dto.nonCashPaymentRef ?? null } });
+      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'gl.settlement', entity: 'gl_entry', entityId: e.id, after: { voucherNo: e.voucherNo, partner: name, amount, invoices: dto.purchaseInvoiceIds, nonCashPaymentRef: dto.nonCashPaymentRef ?? null, acknowledgeUnlinkedPayment: dto.acknowledgeUnlinkedPayment ?? undefined } });
       for (const p of paid) await this.markPaidTx(tx, p, dto.method, dto.nonCashPaymentRef ?? null, dto.postingDate as IsoDate, e.id, u);
       return e.id;
     });
-    return this.acc.entry(id);
+    return { ...(await this.acc.entry(id)), paidInvoices: ids.length };
+  }
+
+  /**
+   * Ghi nhận hoá đơn đã trả bằng một khoản chi đã ghi từ trước của đúng nhà cung cấp (khoản trả trước, khoản trả ghi theo cách cũ
+   * không chỉ rõ hoá đơn, hoặc hoá đơn trả làm nhiều lần): hoá đơn được ghi "đã trả" theo ngày và hình thức của chứng từ đứng tên,
+   * không ghi thêm tiền. Tổng hoá đơn ghi nhận không vượt số tiền đã trả chưa gắn hoá đơn tính theo sổ cái (supplierPositionTx):
+   * sổ cái vẫn còn nợ đủ các hoá đơn đó thì chưa có khoản chi nào trả cho chúng. Hoá đơn từ ngưỡng vẫn theo quy định thanh toán
+   * không dùng tiền mặt, tính theo hình thức của chứng từ đứng tên.
+   */
+  async attachInvoices(entryId: string, dto: AttachInvoicesDto, u: AuthUser) {
+    const ids = [...new Set(dto.purchaseInvoiceIds)];
+    const first = await this.prisma.purchaseInvoice.findUnique({ where: { id: ids[0] }, select: { supplierId: true, supplier: { select: { name: true } } } });
+    if (!first) throw new BadRequestException('Có hoá đơn không tồn tại');
+    const res = await this.prisma.$transaction(async (tx) => {
+      // khoá chứng từ chi rồi mới đọc: hai người cùng ghi nhận vào một chứng từ thì người sau đọc số đã đổi
+      await tx.$queryRaw`SELECT id FROM gl_entries WHERE id = ${entryId}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM purchase_invoices WHERE id IN (${Prisma.join(ids.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+      const [pay] = await openPaymentsTx(tx, first.supplierId, entryId);
+      if (!pay) throw new ConflictException({ code: 'PAYMENT_NOT_OPEN', message: 'Chứng từ này không đứng tên được: không phải khoản trả nhà cung cấp này, đã đảo, hoặc các hoá đơn đang ghi trả bằng nó đã đủ số tiền của chứng từ' });
+      this.acc.assertScope(u, pay.propertyId ?? undefined);
+      await this.assertInvoicesReady(tx, first.supplierId, ids);
+      const picked = await this.assertPickedTx(tx, ids, u);
+      const total = picked.reduce((a, i) => a + i.payable, 0n);
+      const pos = await supplierPositionTx(tx, first.supplierId);
+      const unlinked = pos.unlinked > 0n ? pos.unlinked : 0n;
+      if (total > unlinked)
+        throw new ConflictException({
+          code: 'NOT_ENOUGH_UNLINKED', unlinked: unlinked.toString(),
+          message: `Theo sổ cái (TK 331), ${first.supplier.name} mới có ${formatVnd(unlinked)} đã trả chưa gắn hoá đơn, ít hơn ${formatVnd(total)} của các hoá đơn đã chọn${this.chainWide(u) ? `: sổ cái còn phải trả ${formatVnd(pos.balance > 0n ? pos.balance : 0n)}, tổng hoá đơn chưa trả ${formatVnd(pos.unpaidTotal)}` : ''}. Trả phần còn thiếu trước, rồi ghi nhận.`,
+        });
+      const ref = dto.nonCashPaymentRef?.trim() || null;
+      const paid = this.checkNonCash(picked, pay.method, ref, !!dto.acknowledgeCashNonDeductible);
+      // Bút toán loại thuế (nếu có) ghi theo ngày chứng từ chi, cùng ngày với "đã trả", để tờ khai thuế và sổ cái tính cùng một kỳ.
+      // Kỳ đó đã khoá sổ thì sổ cái từ chối: mở lại kỳ rồi ghi nhận.
+      for (const p of paid) {
+        await this.markPaidTx(tx, p, pay.method, ref, pay.date, entryId, u);
+        await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: 'purchase_invoice.attach_payment', entity: 'purchase_invoice', entityId: p.id, sensitive: true, after: { invoice: `${p.serial}/${p.invoiceNo}`, total: p.total, voucherNo: pay.voucherNo, paidAt: pay.date, method: pay.method, nonCashPaymentRef: pay.method === 'BANK' ? ref : null } });
+      }
+      return { voucherNo: pay.voucherNo, date: pay.date, attached: paid.length, unlinked: unlinked - total };
+    });
+    return res;
+  }
+
+  /** Hoá đơn được chỉ định (đã khoá dòng): người dùng có quyền ở cơ sở của hoá đơn, hoá đơn chưa từng được trả. Trả về kèm số tiền trả được lúc này. */
+  private async assertPickedTx(tx: Prisma.TransactionClient, ids: string[], u: AuthUser) {
+    if (!ids.length) return [];
+    const list = await tx.purchaseInvoice.findMany({ where: { id: { in: ids } }, select: { id: true, serial: true, invoiceNo: true, total: true, vat: true, expenseAccount: true, propertyId: true, supplierId: true, taxDeductibility: true, paidAt: true, paidEntryId: true, description: true }, orderBy: [{ invoiceDate: 'asc' }, { invoiceNo: 'asc' }] });
+    for (const pid of new Set(list.map((i) => i.propertyId))) this.acc.assertScope(u, pid);
+    const done = list.filter((i) => i.paidAt);
+    if (done.length) {
+      const vouchers = await tx.glEntry.findMany({ where: { id: { in: done.flatMap((i) => (i.paidEntryId ? [i.paidEntryId] : [])) } }, select: { id: true, voucherNo: true } });
+      const no = new Map(vouchers.map((v) => [v.id, v.voucherNo]));
+      throw new ConflictException({ code: 'ALREADY_PAID', message: `Hoá đơn đã ghi trả, bỏ chọn rồi thử lại: ${done.map((i) => `${i.serial}/${i.invoiceNo} trả ngày ${fromDbDate(i.paidAt!)}${i.paidEntryId && no.has(i.paidEntryId) ? ` (chứng từ ${no.get(i.paidEntryId)})` : ''}`).join('; ')}` });
+    }
+    const held = await retentionHeldTx(tx, ids);
+    return list.map((i) => ({ ...i, retention: held.get(i.id) ?? 0n, payable: i.total - (held.get(i.id) ?? 0n) }));
+  }
+
+  private amountMismatch(picked: { payable: bigint; retention: bigint }[]) {
+    const expected = picked.reduce((a, i) => a + i.payable, 0n);
+    const retention = picked.reduce((a, i) => a + i.retention, 0n);
+    return new BadRequestException({ code: 'AMOUNT_MISMATCH', expected: expected.toString(), message: `Số tiền trả phải bằng tổng các hoá đơn đã chọn: ${formatVnd(expected)}${retention > 0n ? ` (đã trừ ${formatVnd(retention)} tiền giữ lại bảo hành chưa đến hạn trả)` : ''}. Trả trước hoặc trả một phần thì không chọn hoá đơn.` });
   }
 
   // ------------------------------------------------------------ Phase 96: thanh toán không dùng tiền mặt
@@ -260,15 +415,14 @@ export class PayablesService {
    * Hoá đơn từ ngưỡng (mặc định 5 triệu, gồm thuế) trả qua ngân hàng phải có số chứng từ ngân hàng; trả tiền mặt thì
    * người trả phải xác nhận việc mất khấu trừ thuế GTGT đầu vào và không được tính chi phí được trừ.
    */
-  private async checkNonCash(tx: Prisma.TransactionClient, dto: SettlementDto) {
-    if (!dto.purchaseInvoiceIds?.length) return [];
-    const list = await tx.purchaseInvoice.findMany({ where: { id: { in: dto.purchaseInvoiceIds } }, select: { id: true, serial: true, invoiceNo: true, total: true, vat: true, expenseAccount: true, propertyId: true, supplierId: true, taxDeductibility: true, paidEntryId: true, description: true } });
-    const big = list.filter((i) => deductibilityOnPay(i.total, dto.method, dto.nonCashPaymentRef, noncashThreshold()) !== 'NOT_REQUIRED');
-    if (big.length && dto.method === 'BANK' && (dto.nonCashPaymentRef ?? '').trim().length < 4)
+  private checkNonCash<T extends { id: string; serial: string; invoiceNo: string; total: bigint }>(list: T[], method: 'CASH' | 'BANK', ref: string | null | undefined, acknowledgeCash: boolean): T[] {
+    if (!list.length) return [];
+    const big = list.filter((i) => deductibilityOnPay(i.total, method, ref, noncashThreshold()) !== 'NOT_REQUIRED');
+    if (big.length && method === 'BANK' && (ref ?? '').trim().length < 4)
       throw new BadRequestException({ code: 'NON_CASH_REF_REQUIRED', message: `Hoá đơn từ ${noncashThreshold()} ₫ (${big.map((i) => `${i.serial}/${i.invoiceNo}`).join(', ')}) cần số chứng từ chuyển khoản để được khấu trừ thuế` });
-    if (big.length && dto.method === 'CASH' && !dto.acknowledgeCashNonDeductible)
+    if (big.length && method === 'CASH' && !acknowledgeCash)
       throw new ConflictException({ code: 'CASH_NON_DEDUCTIBLE', message: `Trả tiền mặt hoá đơn từ ${noncashThreshold()} ₫ (${big.map((i) => `${i.serial}/${i.invoiceNo}`).join(', ')}): thuế GTGT đầu vào không được khấu trừ và không tính chi phí được trừ. Chuyển khoản hoặc xác nhận để tiếp tục.` });
-    return list.filter((i) => !i.paidEntryId);
+    return list;
   }
 
   private async markPaidTx(tx: Prisma.TransactionClient, i: { id: string; serial: string; invoiceNo: string; total: bigint; vat: bigint; expenseAccount: string; propertyId: string; supplierId: string }, method: 'CASH' | 'BANK', ref: string | null, date: IsoDate, entryId: string, u: AuthUser) {
@@ -281,7 +435,8 @@ export class PayablesService {
   private async nonDeductibleVatTx(tx: Prisma.TransactionClient, i: { id: string; serial: string; invoiceNo: string; vat: bigint; expenseAccount: string; propertyId: string }, date: IsoDate, u: AuthUser) {
     if (i.vat > 0n) {
       const d = `Thuế GTGT không được khấu trừ (trả tiền mặt) HĐ ${i.serial}/${i.invoiceNo}`;
-      await this.ledger.postTx(tx, { voucherType: 'TH', postingDate: date, propertyId: i.propertyId, description: d, source: SRC_NONCASH_VAT, sourceRef: `NCVAT:${i.id}`, actor: u.username, lines: [{ account: i.expenseAccount, debit: i.vat, description: d }, { account: '1331', credit: i.vat, description: d }] });
+      // hoá đơn từng được trả rồi phiếu chi bị đảo: bút toán loại thuế cũ đã đảo, lần trả này ghi bút toán mới với số tham chiếu mới
+      await this.ledger.postTx(tx, { voucherType: 'TH', postingDate: date, propertyId: i.propertyId, description: d, source: SRC_NONCASH_VAT, sourceRef: await nextNonCashVatRefTx(tx, i.id), actor: u.username, lines: [{ account: i.expenseAccount, debit: i.vat, description: d }, { account: '1331', credit: i.vat, description: d }] });
     }
     await this.audit.log(tx, { actor: u.username, propertyId: i.propertyId, action: 'purchase_invoice.non_deductible', entity: 'purchase_invoice', entityId: i.id, after: { vat: i.vat, date }, sensitive: true });
   }
