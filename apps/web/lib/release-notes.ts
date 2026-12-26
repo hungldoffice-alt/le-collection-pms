@@ -26,6 +26,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-128',
+    date: '2026-12-26',
+    title: 'Sổ cái, sổ công nợ: số dư cuối kỳ luôn tính đủ mọi dòng',
+    prs: '[128]',
+    items: [
+      { kind: 'Thay đổi', text: 'Trước đây, khi một tài khoản có hơn 5.000 dòng trong khoảng ngày đang xem, sổ cái và sổ chi tiết công nợ chỉ cộng 5.000 dòng đầu nên cộng phát sinh và số dư cuối kỳ bị thiếu mà không có dòng nào báo. Nay hai số này luôn tính trên toàn bộ dòng của kỳ.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Khi kỳ có nhiều dòng hơn màn hình hiển thị được, sổ có một dòng nói rõ kỳ có bao nhiêu dòng và đang hiện bao nhiêu. Sổ nhật ký chung cũng báo như vậy khi kỳ có hơn 2.000 chứng từ.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'File tải về của sổ cái, sổ chi tiết công nợ và sổ nhật ký chung nay có đủ mọi dòng của khoảng ngày, không còn dừng ở 5.000 dòng hay 2.000 chứng từ.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Số liệu đã ghi sổ không thay đổi. Nếu anh chị từng tải sổ của một kỳ rất nhiều dòng, nên tải lại để có bản đủ.', roles: [AC] },
+    ],
+  },
+  {
     id: '2026-12-26-126',
     date: '2026-12-26',
     title: 'Cơ sở đang chọn không còn tự đổi',

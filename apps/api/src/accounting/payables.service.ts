@@ -5,7 +5,7 @@ import { addDays, deductibilityOnCreate, deductibilityOnPay, fromDbDate, NONCASH
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { AccountingService } from './accounting.service';
+import { AccountingService, readBook } from './accounting.service';
 import { ApproveVarianceDto, CancelInvoiceDto, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
 import { matchManualInvoiceTx, readyForPayment } from './three-way-match';
 import { LedgerService } from './ledger.service';
@@ -373,37 +373,19 @@ export class PayablesService {
   }
 
   /** Sổ chi tiết công nợ một đối tượng, số dư lũy kế theo bên phát sinh tăng của tài khoản. */
-  async partnerLedger(account: string, from: string, to: string, partnerType: string | undefined, partnerId: string | undefined, propertyId?: string) {
+  async partnerLedger(account: string, from: string, to: string, partnerType: string | undefined, partnerId: string | undefined, propertyId?: string, opts: { all?: boolean } = {}) {
     const acct = await this.prisma.ledgerAccount.findUnique({ where: { code: account } });
     if (!acct) throw new NotFoundException('Không có tài khoản');
     const none = !partnerType || partnerType === NO_PARTNER;
     const where: Prisma.GlLineWhereInput = { accountCode: { startsWith: account }, propertyId, partnerType: none ? null : partnerType, partnerId: none ? null : partnerId ?? null };
-    const ob = await this.prisma.glLine.aggregate({ where: { ...where, postingDate: { lt: toDbDate(from) } }, _sum: { debit: true, credit: true } });
-    const lines = await this.prisma.glLine.findMany({
-      where: { ...where, postingDate: { gte: toDbDate(from), lte: toDbDate(to) } },
-      include: { entry: { select: { id: true, voucherNo: true, docDate: true, description: true, lines: { select: { accountCode: true, debit: true, credit: true } } } } },
-      orderBy: [{ postingDate: 'asc' }, { entry: { voucherNo: 'asc' } }, { lineNo: 'asc' }],
-      take: 5000,
-    });
-    const sign = acct.normalSide === NormalSide.DEBIT ? 1n : -1n;
-    let bal = ((ob._sum.debit ?? 0n) - (ob._sum.credit ?? 0n)) * sign;
-    const opening = bal;
-    const rows = lines.map((l) => {
-      bal += (l.debit - l.credit) * sign;
-      const mine = l.debit > 0n ? 'debit' : 'credit';
-      const contra = [...new Set(l.entry.lines.filter((x) => !x.accountCode.startsWith(account) && x[mine === 'debit' ? 'credit' : 'debit'] > 0n).map((x) => x.accountCode))];
-      return { date: fromDbDate(l.postingDate), voucherNo: l.entry.voucherNo, entryId: l.entry.id, docDate: fromDbDate(l.entry.docDate), description: l.description ?? l.entry.description, contra, debit: l.debit, credit: l.credit, balance: bal };
-    });
+    const book = await readBook(this.prisma, where, account, from, to, acct.normalSide, opts.all);
     const name = none ? 'Khách lẻ / không theo dõi đối tượng' : await this.partnerName(partnerType, partnerId ?? null);
     return {
       account: { code: acct.code, name: acct.name, normalSide: acct.normalSide },
       partner: { partnerType: partnerType ?? NO_PARTNER, partnerId: partnerId ?? null, name },
       from,
       to,
-      opening,
-      rows,
-      totals: { debit: rows.reduce((a, r) => a + r.debit, 0n), credit: rows.reduce((a, r) => a + r.credit, 0n) },
-      closing: bal,
+      ...book,
     };
   }
 
