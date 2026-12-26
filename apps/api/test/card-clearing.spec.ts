@@ -14,7 +14,7 @@ describe('Tiền thẻ, ví điện tử qua 13881 / 13882', () => {
     return r.body.folios[0].id as string;
   };
   const pay = async (folioId: string, method: string, amount: string) => {
-    await ctx.http().post(`/api/folios/${folioId}/payments`).send({ method, amount, reference: `${method} ${amount}` }).expect(201);
+    await ctx.http().post(`/api/folios/${folioId}/payments`).send({ method, amount, reference: `${method} ${amount}`, ...(amount.startsWith('-') ? { reason: 'Hoàn tiền cho khách qua thẻ' } : {}) }).expect(201);
     return ctx.prisma.payment.findFirstOrThrow({ where: { folioId, method: method as never, amount: BigInt(amount) }, orderBy: { createdAt: 'desc' } });
   };
   const audit = async () => (await ctx.http().post(`/api/properties/${P}/night-audit`).send({ markNoShows: true }).expect(201)).body.id as string;

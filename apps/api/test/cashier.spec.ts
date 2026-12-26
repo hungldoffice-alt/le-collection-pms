@@ -92,7 +92,7 @@ describe('Thu ngân', () => {
     await ctx.http().post(`/api/reservations/${res.id}/cancel`).send({ reason: 'khách huỷ, hoàn cọc' }).expect(201);
     dep = (await ctx.http().get(`/api/properties/${P}/deposits`).expect(200)).body;
     expect(dep.find((d: { id: string }) => d.id === res.id)).toMatchObject({ refundDue: true });
-    await ctx.http().post(`/api/folios/${fid}/payments`).send({ method: 'VIETQR', amount: '-1000000', reference: 'Hoàn cọc' }).expect(201);
+    await ctx.http().post(`/api/folios/${fid}/payments`).send({ method: 'VIETQR', amount: '-1000000', reference: 'Hoàn cọc', reason: 'Khách huỷ, hoàn lại tiền cọc' }).expect(201);
     dep = (await ctx.http().get(`/api/properties/${P}/deposits`).expect(200)).body;
     expect(dep.some((d: { id: string }) => d.id === res.id)).toBe(false);
     ov = (await ctx.http().get(`/api/reservations/${res.id}/overview`).expect(200)).body;
