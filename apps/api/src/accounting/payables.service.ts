@@ -441,24 +441,6 @@ export class PayablesService {
     await this.audit.log(tx, { actor: u.username, propertyId: i.propertyId, action: 'purchase_invoice.non_deductible', entity: 'purchase_invoice', entityId: i.id, after: { vat: i.vat, date }, sensitive: true });
   }
 
-  /**
-   * Bổ sung chứng từ chuyển khoản cho hoá đơn đã trả bằng một khoản chi không chỉ rõ hoá đơn (vẫn "Chờ thanh toán").
-   * Chỉ cho hoá đơn chưa gắn khoản trả.
-   */
-  async attachNonCashRef(id: string, ref: string, paidAt: string, u: AuthUser) {
-    const inv = await this.invoice(id);
-    this.acc.assertScope(u, inv.propertyId);
-    if (inv.status !== PurchaseInvoiceStatus.POSTED) throw new ConflictException('Hoá đơn đã huỷ');
-    if (inv.taxDeductibility !== 'PENDING_PAYMENT') throw new ConflictException('Chỉ bổ sung chứng từ cho hoá đơn từ ngưỡng đang chờ thanh toán');
-    if (ref.trim().length < 4) throw new BadRequestException('Số chứng từ chuyển khoản tối thiểu 4 ký tự');
-    await this.prisma.$transaction(async (tx) => {
-      const n = await tx.purchaseInvoice.updateMany({ where: { id, taxDeductibility: 'PENDING_PAYMENT' }, data: { paidMethod: 'BANK', paidAt: toDbDate(paidAt), nonCashPaymentRef: ref.trim(), taxDeductibility: 'DEDUCTIBLE' } });
-      if (n.count !== 1) throw new ConflictException('Hoá đơn vừa được cập nhật');
-      await this.audit.log(tx, { actor: u.username, propertyId: inv.propertyId, action: 'purchase_invoice.noncash_ref', entity: 'purchase_invoice', entityId: id, after: { ref: ref.trim(), paidAt }, sensitive: true });
-    });
-    return this.invoice(id);
-  }
-
   // ------------------------------------------------------------ báo cáo công nợ
 
   /** Tên hiển thị của đối tượng công nợ */

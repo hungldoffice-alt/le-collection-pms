@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-141',
+    date: '2026-12-26',
+    title: 'Bỏ nút Ghi chứng từ CK ở thẻ Mua vào',
+    prs: '[141]',
+    items: [
+      { kind: 'Thay đổi', text: 'Kế toán, thẻ Mua vào: bỏ nút Ghi chứng từ CK ở hoá đơn từ 5 triệu đồng. Nút này ghi hoá đơn là đã trả mà không cần khoản chi nào, nên hoá đơn có thể hiện Đã trả trong khi sổ vẫn còn nợ nhà cung cấp.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Hoá đơn đã chuyển khoản: ở thẻ Công nợ, chọn nhà cung cấp, tích hoá đơn, chọn Chuyển khoản và gõ số chứng từ rồi trả. Nếu khoản chi đã ghi từ trước thì tích hoá đơn và bấm Ghi nhận đã trả, gõ số chứng từ chuyển khoản.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-26-140',
     date: '2026-12-26',
     title: 'Nút ở đầu trang dùng được trên điện thoại, thẻ Mua vào gọn hơn',

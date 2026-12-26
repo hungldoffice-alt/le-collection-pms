@@ -4,7 +4,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { vnd, type LedgerAccountRow, type Property, type Supplier } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { attachNonCashRef, cancelPurchaseInvoice, createPurchaseInvoice, createSupplier, updateSupplier } from './actions';
+import { cancelPurchaseInvoice, createPurchaseInvoice, createSupplier, updateSupplier } from './actions';
 import { ui } from '@/lib/ui';
 import { useConfirm } from '@/components/pms/confirm';
 
@@ -68,22 +68,6 @@ export function PurchaseInvoiceForm({ suppliers, accounts, props, defaultPropert
       >
         Ghi sổ hoá đơn
       </GuardButton>
-      {note}
-    </div>
-  );
-}
-
-/** Phase 96: bổ sung số chứng từ chuyển khoản cho hoá đơn từ 5 triệu đã trả qua ngân hàng */
-export function NonCashRefButton({ id }: { id: string }) {
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ paidAt: today(), ref: '' });
-  const { act, pending, note } = useAct();
-  if (!open) return <button className="text-xs text-primary hover:underline" onClick={() => setOpen(true)}>Ghi chứng từ CK</button>;
-  return (
-    <div className="flex flex-wrap items-center gap-1">
-      <DateInput aria-label="Ngày thanh toán" className="rounded border border-border px-1 py-0.5 text-xs" value={f.paidAt} onChange={(e) => setF({ ...f, paidAt: e.target.value })} />
-      <input className="rounded border border-border px-1 py-0.5 text-xs" placeholder="Số chứng từ ngân hàng" aria-label="Số chứng từ ngân hàng" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />
-      <GuardButton disabled={pending} missing={[f.ref.trim().length < 4 && 'số tham chiếu (ít nhất 4 ký tự)']} className={ghost} onClick={() => act(() => attachNonCashRef(id, f.ref.trim(), f.paidAt), () => 'Đã ghi chứng từ')}>Lưu</GuardButton>
       {note}
     </div>
   );

@@ -39,7 +39,6 @@ export const cancelPurchaseInvoice = async (id: string, postingDate: string, rea
       d?.paidVoucherNo && `Hoá đơn này đã được trả bằng ${d.paidVoucherNo}: số tiền đó nay là tiền đã trả chưa gắn hoá đơn. Gắn vào hoá đơn thay thế bằng Ghi nhận đã trả ở thẻ Công nợ, hoặc đảo chứng từ chi nếu tiền chưa chi`,
     ].filter(Boolean).join('. '),
   ]);
-export const attachNonCashRef = async (id: string, ref: string, paidAt: string) => withNotice(run(() => send(`/accounting/purchase-invoices/${id}/non-cash-ref`, 'POST', { ref, paidAt })), () => `Đã gắn chứng từ chuyển khoản ${ref} cho hoá đơn đầu vào, trả ngày ${dayOf(paidAt)}`);
 export const settle = async (body: Record<string, unknown>) =>
   withNotice(run(() => send<{ voucherNo: string; paidInvoices?: number }>('/accounting/settlements', 'POST', body)), (d) =>
     `Đã ghi trả nhà cung cấp ${vnd(body.amount)}, chứng từ ${d?.voucherNo ?? ''}${d?.paidInvoices ? `, ${d.paidInvoices} hoá đơn ghi đã trả` : ', không gắn hoá đơn nào'}`);
