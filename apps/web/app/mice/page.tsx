@@ -40,6 +40,7 @@ export default async function MicePage(
       <PageHeader
         title="Sự kiện, MICE"
         description="Hội nghị, tiệc cưới, gala, đoàn incentive: giữ không gian, lên BEO cho các bộ phận và khối phòng cho đoàn."
+        actionsFrom="sm"
         actions={canEdit ? <NewEventButton propertyId={prop.id} businessDate={bd} agents={agents.filter((a) => a.isActive).map((a) => ({ id: a.id, name: a.name }))} /> : undefined}
       />
       <PropertyChips items={allowed} active={prop.id} href={(id) => href(tab, id)} />

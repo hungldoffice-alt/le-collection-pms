@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { CancelInvoiceButton, NonCashRefButton, PurchaseInvoiceForm, SupplierForm } from './payables-client';
 import { SettlementForm } from './supplier-payment';
 import { ExportButtons } from '@/components/pms/export-buttons';
+import { AddSheet } from '@/components/pms/add-sheet';
 import { ui } from '@/lib/ui';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
@@ -23,8 +24,9 @@ export async function Partners(p: { from: string; to: string; pid: string; accou
     <div className="flex flex-wrap items-center gap-2 text-sm">
       {ACCOUNTS.map(([a, label]) => <Link key={a} href={p.link({ account: a, view: p.view })} className={cn('rounded-full border px-3 py-1 text-xs', a === p.account ? 'border-brand bg-brand text-brand-fg' : 'border-border')} title={label}>{a} {label}</Link>)}
       <span className="mx-1 text-muted-foreground">|</span>
-      <Link href={p.link({ account: p.account, view: 'summary' })} className={cn('text-xs', p.view !== 'aging' ? 'font-semibold' : 'text-muted-foreground')}>Tổng hợp</Link>
-      {(p.account === '131' || p.account === '331') && <Link href={p.link({ account: p.account, view: 'aging' })} className={cn('text-xs', p.view === 'aging' ? 'font-semibold' : 'text-muted-foreground')}>Tuổi nợ</Link>}
+      {/* Hai nút đổi cách xem cùng kiểu chip với hàng tài khoản: trên màn hình cảm ứng cao 44px (trước là chữ 19px, khó bấm) */}
+      <Link href={p.link({ account: p.account, view: 'summary' })} aria-current={p.view !== 'aging' ? 'page' : undefined} className={cn('rounded-full border px-3 py-1 text-xs', p.view !== 'aging' ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>Tổng hợp</Link>
+      {(p.account === '131' || p.account === '331') && <Link href={p.link({ account: p.account, view: 'aging' })} aria-current={p.view === 'aging' ? 'page' : undefined} className={cn('rounded-full border px-3 py-1 text-xs', p.view === 'aging' ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>Tuổi nợ</Link>}
     </div>
   );
   let body: React.ReactNode;
@@ -123,65 +125,65 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
   const sum = (f: (i: PurchaseInvoiceRow) => string) => live.reduce((a, i) => a + BigInt(f(i)), 0n).toString();
   const unpaid = live.filter((i) => !i.paidAt);
   const todayVn = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  // Hai form nhập nằm trong ngăn bên (AddSheet): bảng hoá đơn được cả bề rộng trang, cột thanh toán không bị che ở màn hình 1280px
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
-      {/* min-w-0: bảng hoá đơn rộng cuộn trong khung của nó, không kéo cả trang tràn ngang */}
-      <div className="min-w-0 space-y-4">
-        <div className="text-sm"><Link href="/accounting/match" className={`${ui.link} -ml-2`}>Đối chiếu 3 chiều đơn mua / nhập kho / hoá đơn</Link></div>
-        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{live.length} hoá đơn · tiền hàng {vnd(sum((i) => i.net))} · thuế {vnd(sum((i) => i.vat))}{live.length > 0 && <> · chưa trả {unpaid.length} hoá đơn{unpaid.length > 0 && `, tổng ${vnd(unpaid.reduce((a, i) => a + BigInt(i.total), 0n).toString())}`}</>}</span><ExportButtons href={`/accounting/export/purchase-invoices?${qs}`} csv csvLabel="CSV (MISA)" /></div>
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày HĐ</th><th>Ký hiệu / số</th><th>Nhà cung cấp</th><th>Nội dung</th><th>TK</th><th className="text-right">Tiền hàng</th><th className="text-right">Thuế</th><th className="text-right">Tổng</th><th className="px-3">Hạn trả, thanh toán</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
-            <tbody>
-              {list.length === 0 && <tr><td colSpan={10} className="px-3 py-4 text-center text-muted-foreground">Chưa có hoá đơn trong kỳ</td></tr>}
-              {list.map((i) => (
-                <tr key={i.id} className={cn('border-t border-border', i.status === 'CANCELLED' && 'text-muted-foreground line-through decoration-1')}>
-                  <td className="px-3 py-1 text-xs">{dmy(i.invoiceDate)}</td>
-                  <td className="font-mono text-xs">{i.serial}/{i.invoiceNo}{i.matchStatus && i.matchStatus !== 'NOT_APPLICABLE' && <div className={cn('font-sans', i.matchStatus === 'VARIANCE' ? 'text-destructive' : 'text-muted-foreground')}>{MATCH_VI[i.matchStatus]}</div>}</td>
-                  <td className="text-xs">{i.supplier.name}<div className="text-muted-foreground">{i.supplier.taxCode}</div></td>
-                  <td className="text-xs">{i.description}<div className="text-muted-foreground">{i.propertyId}</div></td>
-                  <td className="font-mono text-xs">{i.expenseAccount}</td>
-                  <td className="text-right tabular-nums">{vnd(i.net)}</td>
-                  <td className="text-right tabular-nums">{i.vatRateBp === null ? 'KCT' : n(i.vat)}</td>
-                  <td className="text-right tabular-nums">{vnd(i.total)}</td>
-                  <td className="px-3 text-xs">
-                    {i.paidAt ? (
-                      <>
-                        {/* hoá đơn đã huỷ sau khi trả vẫn hiện ngày trả và chứng từ chi: tiền đó nay là tiền đã trả chưa gắn hoá đơn */}
-                        <span className={cn('font-medium', i.status === 'POSTED' && 'text-success')}>Đã trả {dmy(i.paidAt)}</span>
-                        {/* số chứng từ chi mở thẳng chứng từ đó ở Sổ nhật ký: trả nhầm thì đảo ở đó, hoá đơn trở lại chưa trả */}
-                        {i.paidVoucherNo && <div><Link href={`/accounting?${new URLSearchParams({ tab: 'journal', from: i.paidAt.slice(0, 10), to: i.paidAt.slice(0, 10), q: i.paidVoucherNo, ...(i.paidVoucherPropertyId ? { property: i.paidVoucherPropertyId } : {}) })}`} className={cn(ui.rowLink, 'tabular-nums')} title="Mở chứng từ chi này ở Sổ nhật ký">{i.paidVoucherNo}</Link></div>}
-                      </>
-                    ) : (
-                      <>{dmy(i.dueDate)}{i.status === 'POSTED' && <div className={cn(i.dueDate.slice(0, 10) < todayVn ? 'font-medium text-destructive' : 'text-muted-foreground')}>{i.dueDate.slice(0, 10) < todayVn ? 'Chưa trả, quá hạn' : 'Chưa trả'}</div>}</>
-                    )}
-                    {/* hoá đơn đã huỷ không còn chờ thanh toán: không hiện "Chờ thanh toán" cạnh "Đã huỷ" */}
-                    {i.taxDeductibility && i.taxDeductibility !== 'NOT_REQUIRED' && !(i.status === 'CANCELLED' && i.taxDeductibility === 'PENDING_PAYMENT') && <div className={cn(i.taxDeductibility === 'NON_DEDUCTIBLE_TAX_ADJUSTMENT' ? 'text-destructive' : i.taxDeductibility === 'PENDING_PAYMENT' ? 'text-warning' : 'text-muted-foreground')}>{DEDUCTIBILITY_LABEL[i.taxDeductibility]}{i.nonCashPaymentRef ? ` (${i.nonCashPaymentRef})` : ''}</div>}{i.status === 'POSTED' && i.taxDeductibility === 'PENDING_PAYMENT' && <NonCashRefButton id={i.id} />}
-                  </td>
-                  <td className="pr-3 text-right">{i.status === 'POSTED' ? <CancelInvoiceButton id={i.id} /> : <span className="text-xs no-underline">Đã huỷ</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <h2 className="font-medium">Nhà cung cấp</h2>
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Mã</th><th>Tên</th><th>MST</th><th>Hạn</th><th>Liên hệ</th><th className="px-3"><span className="sr-only">Thao tác</span></th></tr></thead>
-            <tbody>
-              {suppliers.map((s) => (
-                <tr key={s.id} className={cn('border-t border-border align-top', !s.isActive && 'text-muted-foreground')}>
-                  <td className="px-3 py-1 font-mono text-xs">{s.code}</td><td className="text-xs">{s.name}{!s.isActive && ' (ngừng)'}</td><td className="text-xs">{s.taxCode}</td><td className="text-xs">{s.paymentTermDays} ngày</td><td className="text-xs">{[s.phone, s.email].filter(Boolean).join(' · ')}</td>
-                  <td className="px-3 py-1"><SupplierForm supplier={s} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <div className="min-w-0 space-y-4">
+      <div className="text-sm"><Link href="/accounting/match" className={`${ui.link} -ml-2`}>Đối chiếu 3 chiều đơn mua / nhập kho / hoá đơn</Link></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="text-muted-foreground">{live.length} hoá đơn · tiền hàng {vnd(sum((i) => i.net))} · thuế {vnd(sum((i) => i.vat))}{live.length > 0 && <> · chưa trả {unpaid.length} hoá đơn{unpaid.length > 0 && `, tổng ${vnd(unpaid.reduce((a, i) => a + BigInt(i.total), 0n).toString())}`}</>}</span><span className="ml-auto flex flex-wrap items-center gap-2">
+          <ExportButtons href={`/accounting/export/purchase-invoices?${qs}`} csv csvLabel="CSV (MISA)" />
+          <AddSheet variant="primary" label="Nhập hoá đơn" title="Nhập hoá đơn mua vào" description="Ghi sổ xong ngăn vẫn mở để nhập hoá đơn kế tiếp; nhà cung cấp, cơ sở và ký hiệu được giữ lại." keepOpen>
+            <PurchaseInvoiceForm suppliers={suppliers} accounts={accounts} props={p.props} defaultProperty={p.pid} />
+          </AddSheet>
+        </span>
       </div>
-      <div className="space-y-4">
-        <PurchaseInvoiceForm suppliers={suppliers} accounts={accounts} props={p.props} defaultProperty={p.pid} />
-        <SupplierForm />
+      <div className="overflow-x-auto rounded-lg border border-border">
+        <table className="w-full text-sm">
+          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày HĐ</th><th>Ký hiệu / số</th><th>Nhà cung cấp</th><th>Nội dung</th><th>TK</th><th className="text-right">Tiền hàng</th><th className="text-right">Thuế</th><th className="text-right">Tổng</th><th className="px-3">Hạn trả, thanh toán</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
+          <tbody>
+            {list.length === 0 && <tr><td colSpan={10} className="px-3 py-4 text-center text-muted-foreground">Chưa có hoá đơn trong kỳ</td></tr>}
+            {list.map((i) => (
+              <tr key={i.id} className={cn('border-t border-border', i.status === 'CANCELLED' && 'text-muted-foreground line-through decoration-1')}>
+                <td className="px-3 py-1 text-xs">{dmy(i.invoiceDate)}</td>
+                <td className="font-mono text-xs">{i.serial}/{i.invoiceNo}{i.matchStatus && i.matchStatus !== 'NOT_APPLICABLE' && <div className={cn('font-sans', i.matchStatus === 'VARIANCE' ? 'text-destructive' : 'text-muted-foreground')}>{MATCH_VI[i.matchStatus]}</div>}</td>
+                <td className="text-xs">{i.supplier.name}<div className="text-muted-foreground">{i.supplier.taxCode}</div></td>
+                <td className="text-xs">{i.description}<div className="text-muted-foreground">{i.propertyId}</div></td>
+                <td className="font-mono text-xs">{i.expenseAccount}</td>
+                <td className="text-right tabular-nums">{vnd(i.net)}</td>
+                <td className="text-right tabular-nums">{i.vatRateBp === null ? 'KCT' : n(i.vat)}</td>
+                <td className="text-right tabular-nums">{vnd(i.total)}</td>
+                <td className="px-3 text-xs">
+                  {i.paidAt ? (
+                    <>
+                      {/* hoá đơn đã huỷ sau khi trả vẫn hiện ngày trả và chứng từ chi: tiền đó nay là tiền đã trả chưa gắn hoá đơn */}
+                      <span className={cn('font-medium', i.status === 'POSTED' && 'text-success')}>Đã trả {dmy(i.paidAt)}</span>
+                      {/* số chứng từ chi mở thẳng chứng từ đó ở Sổ nhật ký: trả nhầm thì đảo ở đó, hoá đơn trở lại chưa trả */}
+                      {i.paidVoucherNo && <div><Link href={`/accounting?${new URLSearchParams({ tab: 'journal', from: i.paidAt.slice(0, 10), to: i.paidAt.slice(0, 10), q: i.paidVoucherNo, ...(i.paidVoucherPropertyId ? { property: i.paidVoucherPropertyId } : {}) })}`} className={cn(ui.rowLink, 'tabular-nums')} title="Mở chứng từ chi này ở Sổ nhật ký">{i.paidVoucherNo}</Link></div>}
+                    </>
+                  ) : (
+                    <>{dmy(i.dueDate)}{i.status === 'POSTED' && <div className={cn(i.dueDate.slice(0, 10) < todayVn ? 'font-medium text-destructive' : 'text-muted-foreground')}>{i.dueDate.slice(0, 10) < todayVn ? 'Chưa trả, quá hạn' : 'Chưa trả'}</div>}</>
+                  )}
+                  {/* hoá đơn đã huỷ không còn chờ thanh toán: không hiện "Chờ thanh toán" cạnh "Đã huỷ" */}
+                  {i.taxDeductibility && i.taxDeductibility !== 'NOT_REQUIRED' && !(i.status === 'CANCELLED' && i.taxDeductibility === 'PENDING_PAYMENT') && <div className={cn(i.taxDeductibility === 'NON_DEDUCTIBLE_TAX_ADJUSTMENT' ? 'text-destructive' : i.taxDeductibility === 'PENDING_PAYMENT' ? 'text-warning' : 'text-muted-foreground')}>{DEDUCTIBILITY_LABEL[i.taxDeductibility]}{i.nonCashPaymentRef ? ` (${i.nonCashPaymentRef})` : ''}</div>}{i.status === 'POSTED' && i.taxDeductibility === 'PENDING_PAYMENT' && <NonCashRefButton id={i.id} />}
+                </td>
+                <td className="pr-3 text-right">{i.status === 'POSTED' ? <CancelInvoiceButton id={i.id} /> : <span className="text-xs no-underline">Đã huỷ</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-medium">Nhà cung cấp</h2><AddSheet label="Thêm nhà cung cấp"><SupplierForm /></AddSheet></div>
+      <div className="overflow-x-auto rounded-lg border border-border">
+        <table className="w-full text-sm">
+          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Mã</th><th>Tên</th><th>MST</th><th>Hạn</th><th>Liên hệ</th><th className="px-3"><span className="sr-only">Thao tác</span></th></tr></thead>
+          <tbody>
+            {suppliers.map((s) => (
+              <tr key={s.id} className={cn('border-t border-border align-top', !s.isActive && 'text-muted-foreground')}>
+                <td className="px-3 py-1 font-mono text-xs">{s.code}</td><td className="text-xs">{s.name}{!s.isActive && ' (ngừng)'}</td><td className="text-xs">{s.taxCode}</td><td className="text-xs">{s.paymentTermDays} ngày</td><td className="text-xs">{[s.phone, s.email].filter(Boolean).join(' · ')}</td>
+                <td className="px-3 py-1"><SupplierForm supplier={s} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

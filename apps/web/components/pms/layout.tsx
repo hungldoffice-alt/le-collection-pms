@@ -3,10 +3,13 @@ import { PageDescription } from './page-description';
 import { PageHelpButton } from './page-help';
 
 /**
- * Đầu trang: tiêu đề chữ có chân (font-display), mô tả ngắn, hành động phụ bên phải trên desktop.
- * Trên điện thoại hành động chính không đặt ở đây mà đặt trong <ActionBar> ở đáy màn hình (tầm ngón cái).
+ * Đầu trang: tiêu đề, mô tả ngắn, các nút của trang bên phải.
+ * `actions` hiện ở mọi cỡ màn hình; trên điện thoại xuống dòng dưới tiêu đề, để không trang nào mất nút khi màn hình hẹp.
+ * Trang đặt hành động chính cho điện thoại ở chỗ riêng (<ActionBar> ở đáy màn hình, tầm ngón cái; `mobileAction`; link trong trang)
+ * thì đặt `actionsFrom="sm"` để các nút đó không hiện hai lần. Có `mobileAction` thì `actions` tự ẩn trên điện thoại.
  */
-export function PageHeader({ title, description, actions, meta, className, mobileAction, add }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; meta?: React.ReactNode; className?: string; /** Một nút gọn cạnh tiêu đề, chỉ hiện trên điện thoại */ mobileAction?: React.ReactNode; /** Nút thêm mới của trang (thường là <AddSheet>): hiện ở mọi cỡ màn hình, khác `actions` vốn ẩn trên điện thoại */ add?: React.ReactNode }) {
+export function PageHeader({ title, description, actions, actionsFrom, meta, className, mobileAction, add }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; /** "sm": `actions` chỉ hiện từ 640px, vì trang đã có chỗ khác cho các nút này trên điện thoại */ actionsFrom?: 'sm'; meta?: React.ReactNode; className?: string; /** Một nút gọn cạnh tiêu đề, chỉ hiện trên điện thoại; khi có thì `actions` ẩn trên điện thoại */ mobileAction?: React.ReactNode; /** Nút thêm mới của trang (thường là <AddSheet>), đứng sau `actions`: hiện ở mọi cỡ màn hình */ add?: React.ReactNode }) {
+  const wideOnly = actionsFrom === 'sm' || !!mobileAction;
   return (
     <div className={cn('flex flex-wrap items-end justify-between gap-3', className)}>
       <div className={cn('min-w-0 space-y-1', mobileAction && 'flex-1 sm:flex-none')}>
@@ -18,8 +21,8 @@ export function PageHeader({ title, description, actions, meta, className, mobil
         {description && <PageDescription>{description}</PageDescription>}
       </div>
       {(actions || add) && (
-        <div className={cn('flex-wrap items-center gap-2', add ? 'flex' : 'hidden sm:flex')}>
-          {actions && <div className="hidden flex-wrap items-center gap-2 sm:flex">{actions}</div>}
+        <div className={cn('flex-wrap items-center gap-2', add || (actions && !wideOnly) ? 'flex' : 'hidden sm:flex')}>
+          {actions && <div className={cn('flex-wrap items-center gap-2', wideOnly ? 'hidden sm:flex' : 'flex')}>{actions}</div>}
           {add}
         </div>
       )}

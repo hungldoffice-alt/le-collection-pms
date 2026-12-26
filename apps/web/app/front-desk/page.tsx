@@ -64,6 +64,7 @@ export default async function FrontDesk(
       <PageHeader
         title="Quầy lễ tân"
         meta={<>Ngày kinh doanh {dmy(m.businessDate)}{!isToday && <> · đang xem {weekday(m.date)} {dmy(m.date)}</>} · {s.guestsTonight} khách qua đêm{s.noShows > 0 && <> · {s.noShows} không đến</>}</>}
+        actionsFrom="sm"
         actions={
           <>
             <Link className={buttonVariants({ variant: 'outline' })} href={`/reservations/new?property=${pid}&walkIn=1`}>Khách vãng lai</Link>

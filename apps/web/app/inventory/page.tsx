@@ -62,6 +62,7 @@ export default async function InventoryPage(props0: { searchParams: Promise<SP> 
       <PageHeader
         title="Kho và mua hàng"
         description="Giá xuất bình quân gia quyền. Mỗi phiếu ghi tồn kho và sổ cái cùng lúc; ghi rồi không sửa, sai thì huỷ phiếu."
+        actionsFrom="sm"
         actions={
           canStore && warehouses.length > 0 && tab !== 'requests' && tab !== 'orders' ? (
             <div className="flex flex-wrap gap-2">
@@ -75,6 +76,12 @@ export default async function InventoryPage(props0: { searchParams: Promise<SP> 
         {props.map((p) => <Link key={p.id} href={href({ property: p.id, warehouse: '' })} className={cn('rounded-full border px-3 py-1', pid === p.id && 'border-primary bg-primary text-primary-foreground')}>{p.name}</Link>)}
       </div></ChipsGate>
       <LinkTabs active={tab} items={TABS.map(([k, label]) => ({ key: k, label, href: `/inventory?${new URLSearchParams({ tab: k, ...(pid ? { property: pid } : {}) })}` }))} />
+      {/* Điện thoại: Xuất dùng và Nhập kho nằm ở thanh nút dưới đáy màn hình; hai loại phiếu ít dùng hơn đặt ở đây để không mất */}
+      {canStore && warehouses.length > 0 && (tab === 'stock' || tab === 'docs') && (
+        <div className="flex flex-wrap gap-2 sm:hidden">
+          {(['TRANSFER', 'COUNT'] as const).map((t) => <DocDialog key={t} type={t} warehouses={warehouses} items={activeItems} suppliers={suppliers} balances={balances} defaultWarehouse={sp.warehouse} />)}
+        </div>
+      )}
 
       {tab === 'stock' && <StockTab balances={balances.filter((b) => !sp.warehouse || b.warehouseId === sp.warehouse)} warehouses={warehouses} active={sp.warehouse} href={href} />}
       {tab === 'docs' && <DocsTab q={`from=${from}&to=${to}${pq ? `&${pq}` : ''}${sp.type ? `&type=${sp.type}` : ''}`} from={from} to={to} type={sp.type} pid={pid} whName={whName} />}

@@ -1,4 +1,4 @@
-import { expect, json, test } from './fixtures';
+import { addDays, businessDate, expect, json, test } from './fixtures';
 import { P } from '../env';
 
 /**
@@ -270,6 +270,115 @@ test.describe('Giao diện còn lại sau đợt 5 (26/12)', () => {
       await empty.getByRole('link', { name: 'Xem tất cả phòng' }).click();
       await expect(page).toHaveURL(/[?&]all=1/);
       await expect(page.getByText('Hôm nay chưa có phòng nào giao cho bạn')).toHaveCount(0);
+    });
+  });
+});
+
+/**
+ * Giao diện còn sót sau PR trả nhà cung cấp (26/12).
+ * Trước đó: nút và link đặt ở đầu trang (PageHeader `actions`) bị ẩn dưới 640px, đo được 27 trên 40 trang có nút không thấy được trên
+ * điện thoại; thẻ Sổ cái rộng 489px và thẻ Thuế GTGT rộng 398px trên màn hình 390px; thẻ Mua vào ở màn hình 1280px phải cuộn
+ * ngang trong bảng mới thấy cột thanh toán vì hai form nhập nằm cạnh bảng.
+ */
+test.describe('Nút đầu trang trên điện thoại, thẻ Kế toán, thẻ Mua vào (26/12)', () => {
+  test('Kế toán, thẻ Mua vào ở màn hình 1280px: bảng không phải cuộn ngang; nhập hoá đơn và thêm nhà cung cấp trong ngăn bên', async ({ page, api }) => {
+    const stamp = Date.now().toString(36).toUpperCase();
+    const bd = await businessDate(api);
+    const s = await json<{ id: string; code: string }>(await api.post('accounting/suppliers', { data: { code: `E2E-MV-${stamp}`, name: `Mua vào thử ${stamp}`, paymentTermDays: 7 } }), 201);
+    await json(await api.post('accounting/purchase-invoices', { data: { supplierId: s.id, propertyId: P, serial: '1C26TMV', invoiceNo: '0001', invoiceDate: bd, description: 'Hàng thử bảng Mua vào', expenseAccount: '6422', net: '6000000', vatRateBp: 1000 } }), 201);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/accounting?tab=purchases&from=${addDays(bd, -40)}&to=${addDays(bd, 1)}`);
+    const table = page.locator('main table').first();
+    // dòng của lần chạy này: tên nhà cung cấp có mã lần chạy (bảng hiện tên, không hiện mã nhà cung cấp)
+    await expect(table.locator('tr').filter({ hasText: stamp })).toHaveCount(1);
+    // bảng nằm gọn trong khung của nó: cột thanh toán và nút Huỷ thấy được mà không phải cuộn ngang
+    expect(await table.evaluate((t) => t.scrollWidth - t.parentElement!.clientWidth), 'bảng hoá đơn còn phải cuộn ngang').toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), 'trang tràn ngang').toBeLessThanOrEqual(1280);
+    // form không bày sẵn trên trang nữa
+    await expect(page.getByRole('button', { name: 'Ghi sổ hoá đơn' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Nhập hoá đơn' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Nhập hoá đơn mua vào' });
+    await sheet.getByRole('combobox', { name: 'Nhà cung cấp' }).selectOption(s.id);
+    await sheet.getByLabel('Ký hiệu').fill('1C26TMV');
+    await sheet.getByLabel('Số HĐ').fill('0002');
+    await sheet.getByLabel('Nội dung mua hàng').fill('Hàng thử nhập trong ngăn bên');
+    await sheet.getByLabel('Tiền hàng (chưa thuế)').fill('1000000');
+    await sheet.getByRole('button', { name: 'Ghi sổ hoá đơn' }).click();
+    await expect(sheet.getByText(/Đã ghi hoá đơn, tổng 1\.080\.000/)).toBeVisible();
+    // ghi xong ngăn vẫn mở để nhập hoá đơn kế tiếp, nhà cung cấp và ký hiệu được giữ lại
+    await expect(sheet.getByRole('combobox', { name: 'Nhà cung cấp' })).toHaveValue(s.id);
+    await expect(sheet.getByLabel('Ký hiệu')).toHaveValue('1C26TMV');
+    await expect(sheet.getByLabel('Số HĐ')).toHaveValue('');
+    await sheet.getByRole('button', { name: 'Đóng' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(table.locator('tr').filter({ hasText: '1C26TMV/0002' }).filter({ hasText: stamp })).toHaveCount(1);
+    // thêm nhà cung cấp: lưu xong ngăn tự đóng, nhà cung cấp mới có trong bảng
+    await page.getByRole('button', { name: 'Thêm nhà cung cấp' }).click();
+    const add = page.getByRole('dialog', { name: 'Thêm nhà cung cấp' });
+    await add.getByLabel('Mã', { exact: true }).fill(`E2E-MW-${stamp}`);
+    await add.getByLabel('Tên', { exact: true }).fill(`Nhà cung cấp thêm trong ngăn ${stamp}`);
+    await add.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await expect(add).toBeHidden();
+    await expect(page.locator('main').getByText(`E2E-MW-${stamp}`, { exact: true })).toBeVisible();
+  });
+
+  test.describe('điện thoại cảm ứng 390px', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const width = (page: import('@playwright/test').Page) => page.evaluate(() => document.documentElement.scrollWidth);
+
+    test('nút và link ở đầu trang thấy được trên điện thoại, cao đủ 44px, trang không tràn ngang', async ({ page }) => {
+      const cases: [path: string, role: 'button' | 'link', name: string][] = [
+        ['/admin/users', 'button', 'Cấp tài khoản'],
+        ['/admin/positions', 'button', 'Thêm chức danh'],
+        [`/assets?property=${P}`, 'button', 'Ghi tăng tài sản'],
+        [`/liability?property=${P}`, 'button', 'Lập hồ sơ sự cố'],
+        [`/inventory?property=${P}`, 'button', 'Chuyển kho'],
+        [`/inventory?property=${P}`, 'button', 'Kiểm kê'],
+        ['/accounting/working-capital', 'link', '24 tháng'],
+        ['/accounting/statutory-calendar', 'button', 'Sinh kỳ mới và nhắc hạn ngay'],
+        ['/guests', 'link', 'Hồ sơ trùng'],
+        [`/transfers?property=${P}`, 'link', 'Đội xe, nhiên liệu'],
+      ];
+      let at = '';
+      for (const [path, role, name] of cases) {
+        if (path !== at) await page.goto((at = path));
+        const el = page.locator('main').getByRole(role, { name, exact: true }).filter({ visible: true });
+        await expect(el, `${path}: không thấy "${name}"`).toHaveCount(1);
+        expect((await el.boundingBox())!.height, `${path}: "${name}" thấp hơn 44px`).toBeGreaterThanOrEqual(43.5);
+        expect(await width(page), `${path} tràn ngang`).toBeLessThanOrEqual(390);
+      }
+    });
+
+    test('trang đã có nút riêng cho điện thoại không hiện thêm bản ở đầu trang', async ({ page }) => {
+      // Quầy lễ tân: ba nút nằm ở thanh dưới đáy màn hình, bản ở đầu trang chỉ dành cho màn hình rộng
+      await page.goto(`/front-desk?property=${P}`);
+      const main = page.locator('main');
+      await expect(main.getByRole('link', { name: 'Đặt phòng', exact: true }).filter({ visible: true })).toHaveCount(1);
+      await expect(main.getByRole('link', { name: 'Đặt phòng mới', exact: true }).filter({ visible: true })).toHaveCount(0);
+      // Kho: Xuất dùng, Nhập kho ở thanh dưới đáy; Chuyển kho, Kiểm kê dưới hàng thẻ. Mỗi nút đúng một bản thấy được
+      await page.goto(`/inventory?property=${P}`);
+      for (const name of ['Nhập kho', 'Xuất dùng', 'Chuyển kho', 'Kiểm kê']) await expect(main.getByRole('button', { name, exact: true }).filter({ visible: true }), name).toHaveCount(1);
+    });
+
+    test('Kế toán: thẻ Sổ cái và thẻ Thuế GTGT không tràn ngang; thẻ Công nợ, hai nút đổi cách xem cao đủ 44px', async ({ page }) => {
+      await page.goto('/accounting?tab=ledger&account=331');
+      const pick = page.getByRole('combobox', { name: 'Tài khoản' });
+      await expect(pick).toBeVisible();
+      // ô chọn tài khoản từng rộng 473px theo tên tài khoản dài nhất
+      expect((await pick.boundingBox())!.width, 'ô chọn tài khoản rộng hơn màn hình').toBeLessThanOrEqual(390);
+      expect(await width(page), 'thẻ Sổ cái tràn ngang').toBeLessThanOrEqual(390);
+      await page.goto('/accounting?tab=vat');
+      await expect(page.getByRole('link', { name: 'CSV nhập HTKK' })).toBeVisible();
+      expect(await width(page), 'thẻ Thuế GTGT tràn ngang').toBeLessThanOrEqual(390);
+      // thẻ Công nợ: Tổng hợp, Tuổi nợ từng là hai chữ cao 19px đứng cạnh hàng chip tài khoản
+      await page.goto('/accounting?tab=partners&account=331');
+      for (const name of ['Tổng hợp', 'Tuổi nợ']) {
+        const el = page.locator('main').getByRole('link', { name, exact: true });
+        await expect(el).toBeVisible();
+        expect((await el.boundingBox())!.height, `thẻ Công nợ: "${name}" thấp hơn 44px`).toBeGreaterThanOrEqual(43.5);
+      }
+      await expect(page.locator('main').getByRole('link', { name: 'Tổng hợp', exact: true })).toHaveAttribute('aria-current', 'page');
+      expect(await width(page), 'thẻ Công nợ tràn ngang').toBeLessThanOrEqual(390);
     });
   });
 });
