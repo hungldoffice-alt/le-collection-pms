@@ -4,6 +4,7 @@ import { monthlyDates, project, rentAt, weekStart } from '../src/finance/cash-fo
 import { isExport } from '../src/auth/auth.guard';
 import { base32Encode, hotp, stepOf, verifyTotp } from '../src/auth/totp';
 import { AuditService } from '../src/common/audit.service';
+import { PanScanService } from '../src/security/pan-scan.service';
 import { client, login, makeApp, room, window } from './helpers';
 
 /** Gia cố đợt 17 (Phase 61–64): đối soát ngân hàng, dữ liệu thẻ, dòng tiền 13 tuần, 2 lớp + mạng nội bộ */
@@ -77,9 +78,22 @@ describe('Gia cố đợt 17', () => {
     const r = await ctx.prisma.reservation.findUniqueOrThrow({ where: { id: res.id } });
     expect(JSON.stringify(r)).not.toContain('4111111111111111');
     expect(JSON.stringify(r)).not.toContain('4111 1111 1111 1111');
+    expect(r.note).toBe('Khách đọc thẻ •••• 1111 CVV •••'); // mã CVV viết trong ghi chú cũng không được lưu
     const logs = await ctx.prisma.auditLog.findMany({ where: { OR: [{ entityId: res.id }, { entityId: p.id }, { entityId: folio.id }] } });
     expect(JSON.stringify(logs)).not.toMatch(/5555555555554444|4111 1111 1111 1111|"cvv"/);
     await fo.get('/api/guests?q=4111111111111111').expect(400);
+    // Số thẻ nằm sát hạn thẻ, số phòng: trước đây cả cụm "4111 1111 1111 1111 12" bị coi là một số 18 chữ số, không phải số thẻ, nên lưu nguyên.
+    // Mã CVV ghi ngay sau số thẻ và hạn thẻ cũng bị xoá.
+    await fo.post(`/api/folios/${folio.id}/payments`).send({ method: 'CARD', amount: '120000', reference: 'Thẻ 4111 1111 1111 1111 12/27 123' }).expect(201);
+    expect(await ctx.prisma.payment.count({ where: { folioId: folio.id, reference: 'Thẻ •••• 1111 12/27 •••' } })).toBe(1);
+    await fo.get(`/api/guests?q=${encodeURIComponent('Phòng 203 4111 1111 1111 1111')}`).expect(400);
+    await fo.get(`/api/guests?q=${encodeURIComponent('cvv 123')}`).expect(400);
+    // Số tài khoản ngân hàng không phải số thẻ, dù 13 số đầu 4 và đúng Luhn (trùng dạng thẻ Visa 13 số):
+    // trước đây bị che thành "•••• 0268" rồi API báo "Số tài khoản chỉ gồm 6-19 chữ số", không khai báo được tài khoản đó.
+    const acc = (await ctx.http().post('/api/payment-accounts').send({ bankCode: 'MB', accountNo: '4107985880268', accountName: 'Cong ty Le Collection', memoPrefix: 'LCPAN' }).expect(201)).body;
+    expect(acc.accountNo).toBe('4107985880268');
+    expect((await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'payment_account.create', entityId: acc.id } })).after).toMatchObject({ accountNo: '4107985880268' });
+    await ctx.prisma.paymentAccount.delete({ where: { id: acc.id } });
     // Mã bản ghi (UUID) có dãy số trùng đầu số thẻ và đúng Luhn không phải số thẻ: không che, không từ chối.
     // Trước đây khoảng 1 trên 4.750 mã bị che thành "•••• 3292…" rồi API báo "must be a UUID" (test và thao tác thật lỗi ngẫu nhiên).
     const riskyId = '779a487b-6ed3-4933-8757-003292bdf0ef';
@@ -94,6 +108,23 @@ describe('Gia cố đợt 17', () => {
     expect(scan.findings.filter((f: { id: string }) => f.id === p.id)).toHaveLength(0);
     // việc quét CSDL cũng không coi mã bản ghi (trong tham chiếu thanh toán, trong nhật ký) là số thẻ
     expect(scan.findings.filter((f: { id: string; last4: string }) => f.id === p2.id || f.last4 === '3292')).toHaveLength(0);
+    // Dữ liệu đi qua API đến đây không lọt số thẻ nào; lần quét xét mọi cột văn bản, kể cả ghi chú đặt phòng (trước đây chỉ 9 cột, bỏ qua cột này)
+    expect(scan.findings).toEqual([]);
+    expect(scan.scanned).toEqual(expect.arrayContaining(['reservations.note', 'reservations.special_request', 'guests.notes', 'folio_lines.description', 'audit_logs.after']));
+    expect(scan.scanned.filter((c: string) => /(hash|token|secret|account_no|tax_code|id_number)$/.test(c))).toEqual([]);
+    // Dữ liệu ghi từ trước khi sửa (ghi thẳng CSDL, không qua bộ lọc): số thẻ nằm sát hạn thẻ / số phòng, dấu cách không ngắt dòng.
+    // Lần quét phải thấy đủ, kể cả khi số dòng nhiều hơn một trang (trước đây dừng ở 5.000 dòng đầu mỗi cột).
+    await ctx.prisma.reservation.update({ where: { id: res.id }, data: { specialRequest: 'Giữ phòng bằng thẻ 4111 1111 1111 1111 12/27' } });
+    const stored = ['Phòng 203 5555 5555 5555 4444', 'Amex 3782 822463 10005 05/28', 'Thẻ 3530\u00a01113\u00a03330\u00a00000', '6011111111111117 12/27', 'Thẻ 4012 8888 8888 1881 01/30'];
+    const old = await Promise.all(stored.map((notes, i) => ctx.prisma.guest.create({ data: { fullName: `Khách có ghi chú cũ ${i + 1}`, notes } })));
+    const pageSize = PanScanService.pageSize;
+    PanScanService.pageSize = 2;
+    const scan2: { clean: boolean; findings: { table: string; column: string; id: string; last4: string }[] } = await ctx.http().get('/api/security/pan-scan').then((x) => x.body, (e) => e).finally(() => { PanScanService.pageSize = pageSize; });
+    const found = (id: string) => scan2.findings.filter((f) => f.id === id).map((f) => `${f.table}.${f.column} ${f.last4}`);
+    expect(scan2.clean).toBe(false);
+    expect(found(res.id)).toEqual(['reservations.special_request 1111']);
+    expect(old.map((g) => found(g.id))).toEqual([['guests.notes 4444'], ['guests.notes 0005'], ['guests.notes 0000'], ['guests.notes 1117'], ['guests.notes 1881']]);
+    expect(scan2.findings).toHaveLength(6);
     await fo.get('/api/security/pan-scan').expect(403);
   });
 
