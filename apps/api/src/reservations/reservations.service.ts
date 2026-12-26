@@ -30,6 +30,7 @@ import { promoNightly, resolvePromotions } from '../rates/promotions';
 import { redeemWinbackTx, resolveWinbackTx } from '../common/winback-redeem';
 import { resolveSourceFx } from './source-fx';
 import { checkRestrictions } from '../revenue/restrictions';
+import { heldRoomWarnings } from '../room-holds/allotment';
 import { findGuestMatchTx } from '../guests/identity';
 import { assertPromoIdentityTx, recheckPromoAtCheckInTx } from '../rates/promo-identity';
 import { DEFAULT_TENTATIVE_REASON, defaultOptionUntil, isStaffTentative, latestOption, tentativeAutoRelease } from '../common/tentative';
@@ -117,6 +118,9 @@ export class ReservationsService {
       const types = await tx.room.findMany({ where: { id: { in: dto.rooms.map((r) => r.roomId) }, propertyId: prop.id }, select: { roomTypeId: true, roomType: { select: { code: true } } } });
       const uniq = new Map(types.map((t) => [t.roomTypeId, t.roomType.code]));
       for (const [typeId, typeCode] of uniq) for (const w of await checkRestrictions(tx, typeId, dto.checkIn as IsoDate, dto.checkOut as IsoDate)) restrictionHits.push({ roomType: typeCode, code: w.code, message: w.message });
+      // Phòng đang giữ cho đối tác (allotment, mua đứt, cam kết) hoặc đoàn: bán thẳng lấn vào cũng cần quản lý duyệt, kèm lý do
+      const need = new Map([...uniq.keys()].map((t) => [t, types.filter((x) => x.roomTypeId === t).length]));
+      for (const w of await heldRoomWarnings(tx, prop.id, need, dto.checkIn as IsoDate, dto.checkOut as IsoDate)) restrictionHits.push({ roomType: uniq.get(w.roomTypeId)!, code: w.code, message: w.message });
       if (restrictionHits.length) {
         const msg = restrictionHits.map((h) => `${h.roomType}: ${h.message}`).join('; ');
         if (!opts.user || !hasPerm(opts.user, 'FO.RES.RESTRICTION', prop.id)) throw new ConflictException(`Vi phạm giới hạn bán (${msg}). Chọn ngày, hạng khác hoặc nhờ quản lý duyệt.`);

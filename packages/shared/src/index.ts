@@ -75,6 +75,7 @@ export * from './gift-voucher';
 export * from './lock-telemetry';
 export * from './tax-provision';
 export * from './group-attrition';
+export * from './allotment-commit';
 export * from './laundry-streams';
 export * from './e-contract';
 export * from './working-capital';

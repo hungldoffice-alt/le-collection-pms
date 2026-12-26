@@ -1,13 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AllotmentKind, CommissionStatus, ContractRateType, FolioStatus, ReservationStatus, Role } from '@lc/db';
-import { addDays, contractNightly, fmtDate, fromDbDate, nightsBetween, toDbDate, hasRooms, type IsoDate } from '@lc/shared';
+import { addDays, contractNightly, fmtDate, fromDbDate, isoWeekday, nightsBetween, toDbDate, hasRooms, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { FctService } from '../fct/fct.service';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { InventoryService } from '../reservations/inventory.service';
 import { ReservationsService } from '../reservations/reservations.service';
-import { allotmentCells, protectedRooms } from './allotment';
+import { allotmentCells, freeRooms, protectedRooms } from '../room-holds/allotment';
 import { LedgerService } from '../accounting/ledger.service';
 import { AgentBookingDto, CreateAgentDto, CreateContractDto, SetAllotmentDto, SetContractSeasonsDto, UpdateAgentDto, UpdateContractDto } from './dto';
 import { econtractGuardOn, salesContractSigned } from '../common/econtract-guard';
@@ -80,6 +80,9 @@ export class SalesService {
     if (dto.validFrom > dto.validTo) throw new BadRequestException('Ngày bắt đầu sau ngày kết thúc');
     const bp = pct2bp(dto.commissionPct);
     if (dto.rateType === ContractRateType.NET && bp > 0) throw new BadRequestException('Hợp đồng giá net không có hoa hồng');
+    const kind = dto.allotmentKind ?? AllotmentKind.SOFT;
+    if (kind === AllotmentKind.COMMIT && dto.commitPct === undefined) throw new BadRequestException('Hợp đồng cam kết: nhập tỷ lệ quỹ phòng đối tác bảo đảm dùng (%)');
+    if (kind !== AllotmentKind.COMMIT && dto.commitPct !== undefined) throw new BadRequestException('Tỷ lệ cam kết chỉ dùng cho hợp đồng cam kết');
     await this.checkRates(propertyId, dto.rates);
     const code = dto.code ?? `${agent.code}-${SHORT[propertyId] ?? propertyId}-${dto.validFrom.slice(0, 4)}`;
     if (await this.prisma.salesContract.findUnique({ where: { code } })) throw new ConflictException(`Mã hợp đồng ${code} đã có`);
@@ -94,7 +97,10 @@ export class SalesService {
           agentId: agent.id,
           propertyId,
           rateType: dto.rateType,
-          allotmentKind: dto.allotmentKind ?? AllotmentKind.SOFT,
+          allotmentKind: kind,
+          commitBp: dto.commitPct === undefined ? null : pct2bp(dto.commitPct),
+          commitBasis: dto.commitBasis ?? 'MONTH',
+          penaltyBp: dto.penaltyPct === undefined ? 10000 : pct2bp(dto.penaltyPct),
           commissionBp: bp,
           validFrom: toDbDate(dto.validFrom),
           validTo: toDbDate(dto.validTo),
@@ -104,7 +110,7 @@ export class SalesService {
           rates: { create: dto.rates.map((r) => ({ roomTypeId: r.roomTypeId, rate: BigInt(r.rate) })) },
         },
       });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'sales.contract.create', entity: 'sales_contract', entityId: c.id, after: { code, agent: agent.code, rateType: dto.rateType, allotmentKind: dto.allotmentKind ?? 'SOFT', commissionBp: bp, rates: dto.rates, awaitingEcontract: guard } });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'sales.contract.create', entity: 'sales_contract', entityId: c.id, after: { code, agent: agent.code, rateType: dto.rateType, allotmentKind: kind, commitPct: dto.commitPct, commitBasis: dto.commitBasis, penaltyPct: dto.penaltyPct, commissionBp: bp, rates: dto.rates, awaitingEcontract: guard } });
       return c.id;
     });
     return this.contract(id);
@@ -116,16 +122,32 @@ export class SalesService {
     if (bp && c.rateType === ContractRateType.NET) throw new BadRequestException('Hợp đồng giá net không có hoa hồng');
     if (dto.validTo && dto.validTo < fromDbDate(c.validFrom)) throw new BadRequestException('Ngày kết thúc trước ngày bắt đầu');
     if (dto.rates) await this.checkRates(c.propertyId, dto.rates);
+    const bound = c.allotmentKind !== AllotmentKind.SOFT; // mua đứt / cam kết: đối tác đã nhận trả tiền phòng không dùng
+    if (dto.commitPct !== undefined && c.allotmentKind !== AllotmentKind.COMMIT) throw new BadRequestException('Tỷ lệ cam kết chỉ dùng cho hợp đồng cam kết');
+    const commitBp = dto.commitPct === undefined ? undefined : pct2bp(dto.commitPct);
+    const penaltyBp = dto.penaltyPct === undefined ? undefined : pct2bp(dto.penaltyPct);
+    const termsChanged = (commitBp !== undefined && commitBp !== c.commitBp) || (penaltyBp !== undefined && penaltyBp !== c.penaltyBp) || (dto.commitBasis !== undefined && dto.commitBasis !== c.commitBasis);
+    if (termsChanged && (await this.prisma.allotmentSettlement.count({ where: { contractId: id, voidedAt: null } }))) throw new ConflictException({ statusCode: 409, code: 'ALLOTMENT_TERMS_LOCKED', message: 'Đã chốt quỹ phòng ít nhất một kỳ: điều khoản cam kết bị khoá, lập hợp đồng mới cho điều khoản mới' });
+    const stopping = dto.isActive === false && c.isActive;
+    if (bound && (stopping || termsChanged || (dto.validTo && dto.validTo < fromDbDate(c.validTo)))) this.requireManager(c, u, dto.reason, 'ngừng, rút ngắn hạn hoặc đổi điều khoản');
+    const prop = await this.prisma.property.findUniqueOrThrow({ where: { id: c.propertyId }, select: { businessDate: true } });
     // Phase 155: bật lại / kích hoạt hợp đồng giá cần hợp đồng điện tử đã ký đủ, còn hạn
     if (dto.isActive === true && !c.isActive && econtractGuardOn() && !(await salesContractSigned(this.prisma, id))) {
       throw new ConflictException({ statusCode: 409, code: 'ECONTRACT_NOT_SIGNED', message: `Hợp đồng giá ${c.code} chưa có hợp đồng điện tử ký đủ, còn hạn: lập hợp đồng điện tử, gửi đối tác ký số và ký số phía công ty; ký đủ thì hợp đồng giá tự có hiệu lực` });
     }
     await this.prisma.$transaction(async (tx) => {
-      await tx.salesContract.update({ where: { id }, data: { isActive: dto.isActive, validTo: dto.validTo ? toDbDate(dto.validTo) : undefined, cutoffDays: dto.cutoffDays, commissionBp: bp, note: dto.note } });
+      await tx.salesContract.update({ where: { id }, data: { isActive: dto.isActive, endedOn: stopping ? prop.businessDate : dto.isActive ? null : undefined, commitBp, commitBasis: dto.commitBasis, penaltyBp, validTo: dto.validTo ? toDbDate(dto.validTo) : undefined, cutoffDays: dto.cutoffDays, commissionBp: bp, note: dto.note } });
       for (const r of dto.rates ?? []) await tx.contractRate.upsert({ where: { contractId_roomTypeId: { contractId: id, roomTypeId: r.roomTypeId } }, create: { contractId: id, roomTypeId: r.roomTypeId, rate: BigInt(r.rate) }, update: { rate: BigInt(r.rate) } });
-      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'sales.contract.update', entity: 'sales_contract', entityId: id, before: { isActive: c.isActive, validTo: fromDbDate(c.validTo), cutoffDays: c.cutoffDays, commissionBp: c.commissionBp }, after: dto });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'sales.contract.update', entity: 'sales_contract', entityId: id, before: { isActive: c.isActive, validTo: fromDbDate(c.validTo), cutoffDays: c.cutoffDays, commissionBp: c.commissionBp, commitBp: c.commitBp, commitBasis: c.commitBasis, penaltyBp: c.penaltyBp }, after: dto });
     });
     return this.contract(id);
+  }
+
+  /** Hợp đồng mua đứt / cam kết: bớt nghĩa vụ của đối tác chỉ quản lý làm được, kèm lý do */
+  private requireManager(c: { propertyId: string; allotmentKind: AllotmentKind }, u: AuthUser, reason: string | undefined, what: string) {
+    const name = c.allotmentKind === AllotmentKind.HARD ? 'mua đứt' : 'cam kết';
+    if (!u.roles.some((r) => r.role === Role.ADMIN || (r.role === Role.MANAGER && (r.propertyId === null || r.propertyId === c.propertyId)))) throw new ForbiddenException(`Hợp đồng ${name}: chỉ quản lý được ${what}`);
+    if (!reason) throw new BadRequestException(`Hợp đồng ${name}: cần ghi lý do khi ${what}`);
   }
 
   private async checkRates(propertyId: string, rates: { roomTypeId: string; rate: string }[]) {
@@ -145,48 +167,47 @@ export class SalesService {
     if (dto.from > dto.to) throw new BadRequestException('Khoảng đêm không hợp lệ');
     if (dto.from < fromDbDate(c.validFrom) || dto.to > fromDbDate(c.validTo)) throw new BadRequestException('Khoảng đêm nằm ngoài thời hạn hợp đồng');
     if (!c.rates.some((r) => r.roomTypeId === dto.roomTypeId)) throw new BadRequestException('Hợp đồng chưa có giá cho hạng phòng này');
-    const nights = nightsBetween(dto.from, addDays(dto.to, 1));
-    if (nights.length > 400) throw new BadRequestException('Tối đa 400 đêm mỗi lần');
+    const span = nightsBetween(dto.from, addDays(dto.to, 1));
+    const nights = dto.weekdays?.length ? span.filter((n) => dto.weekdays!.includes(isoWeekday(n))) : span;
+    if (!nights.length) throw new BadRequestException('Khoảng đêm không có thứ nào đã chọn');
+    if (span.length > 400) throw new BadRequestException('Tối đa 400 đêm mỗi lần');
     return this.prisma.serializable(async (tx) => {
+      const prop = await tx.property.findUniqueOrThrow({ where: { id: c.propertyId }, select: { businessDate: true } });
+      const bd = fromDbDate(prop.businessDate);
+      if (nights[0] < bd) throw new ConflictException(`Đêm ${fmtDate(nights[0])} đã qua, không sửa quỹ phòng được`);
       const physical = await tx.room.count({ where: { roomTypeId: dto.roomTypeId, isActive: true } });
-      const cells = await allotmentCells(tx, c.propertyId, dto.from, addDays(dto.to, 1));
+      const end = addDays(dto.to, 1);
+      const [cells, others, free] = await Promise.all([
+        allotmentCells(tx, c.propertyId, dto.from, end),
+        protectedRooms(tx, c.propertyId, dto.from, end, contractId),
+        freeRooms(tx, c.propertyId, [dto.roomTypeId], dto.from, end),
+      ]);
+      const mineAt = new Map(cells.filter((x) => x.contractId === contractId && x.roomTypeId === dto.roomTypeId).map((x) => [x.night, x]));
       for (const n of nights) {
-        const mine = cells.find((x) => x.contractId === contractId && x.roomTypeId === dto.roomTypeId && x.night === n);
-        if (mine && mine.picked > dto.rooms) throw new ConflictException(`Đêm ${n} đối tác đã bán ${mine.picked} phòng, không giảm xuống ${dto.rooms} được`);
-        if (mine && c.allotmentKind === AllotmentKind.HARD && dto.rooms < mine.rooms) {
-          // Mua đứt: giảm là nhả phòng đối tác đã cam kết trả tiền, chỉ quản lý làm được và phải ghi lý do
-          if (!u.roles.some((r) => r.role === Role.ADMIN || (r.role === Role.MANAGER && (r.propertyId === null || r.propertyId === c.propertyId)))) throw new ForbiddenException('Hợp đồng mua đứt: chỉ quản lý được nhả bớt phòng');
-          if (!dto.reason) throw new BadRequestException('Hợp đồng mua đứt: cần ghi lý do khi nhả bớt phòng');
-          if (mine.past) throw new ConflictException(`Đêm ${n} đã qua, không nhả được`);
-        }
-        const others = cells.filter((x) => x.contractId !== contractId && x.roomTypeId === dto.roomTypeId && x.night === n).reduce((a, x) => a + x.rooms, 0);
-        if (others + dto.rooms > physical) throw new ConflictException(`Đêm ${n}: tổng allotment ${others + dto.rooms} vượt số phòng thật của hạng (${physical})`);
+        const mine = mineAt.get(n);
+        if (mine && mine.picked > dto.rooms) throw new ConflictException(`Đêm ${fmtDate(n)} đối tác đã bán ${mine.picked} phòng, không giảm xuống ${dto.rooms} được`);
+        // Mua đứt / cam kết: giảm là nhả phòng đối tác đã nhận trả tiền, chỉ quản lý làm được và phải ghi lý do
+        if (mine && c.allotmentKind !== AllotmentKind.SOFT && dto.rooms < mine.rooms) this.requireManager(c, u, dto.reason, 'nhả bớt phòng');
+        if (dto.rooms <= (mine?.rooms ?? 0)) continue; // giảm hoặc giữ nguyên: luôn được
+        const allotted = cells.filter((x) => x.contractId !== contractId && x.roomTypeId === dto.roomTypeId && x.night === n && !x.released).reduce((a, x) => a + x.rooms, 0);
+        if (allotted + dto.rooms > physical) throw new ConflictException(`Đêm ${fmtDate(n)}: tổng quỹ phòng ${allotted + dto.rooms} vượt số phòng thật của hạng (${physical})`);
+        // Không giữ phòng đã bán cho khách khác, đang sửa chữa, hay đang giữ cho đối tác / đoàn khác
+        const available = Math.max(0, (free.get(`${dto.roomTypeId}|${n}`) ?? 0) - (others.get(`${dto.roomTypeId}|${n}`) ?? 0));
+        const more = dto.rooms - (mine?.picked ?? 0);
+        if (more > available) throw new ConflictException(`Đêm ${fmtDate(n)}: chỉ còn ${available} phòng trống chưa giữ cho ai, không giữ thêm ${more} phòng được`);
       }
-      for (const n of nights) {
-        const key = { contractId_roomTypeId_night: { contractId, roomTypeId: dto.roomTypeId, night: toDbDate(n) } };
-        if (dto.rooms === 0) await tx.allotment.deleteMany({ where: { contractId, roomTypeId: dto.roomTypeId, night: toDbDate(n) } });
-        else await tx.allotment.upsert({ where: key, create: { contractId, roomTypeId: dto.roomTypeId, night: toDbDate(n), rooms: dto.rooms }, update: { rooms: dto.rooms } });
+      const nightList = nights.map(toDbDate);
+      if (dto.rooms === 0) await tx.allotment.deleteMany({ where: { contractId, roomTypeId: dto.roomTypeId, night: { in: nightList } } });
+      else {
+        // Đổi số phòng thì bỏ mốc đã nhả cũ: job nhả ghi lại theo số mới
+        await tx.allotment.updateMany({ where: { contractId, roomTypeId: dto.roomTypeId, night: { in: nightList }, rooms: { not: dto.rooms } }, data: { rooms: dto.rooms, releasedAt: null, releasedRooms: null } });
+        await tx.allotment.createMany({ data: nightList.map((night) => ({ contractId, roomTypeId: dto.roomTypeId, night, rooms: dto.rooms })), skipDuplicates: true });
       }
-      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'sales.allotment.set', entity: 'sales_contract', entityId: contractId, after: dto });
-      return { nights: nights.length, rooms: dto.rooms };
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'sales.allotment.set', entity: 'sales_contract', entityId: contractId, before: { rooms: [...new Set(nights.map((n) => mineAt.get(n)?.rooms ?? 0))] }, after: dto });
+      // Đêm đã qua hạn nhả: đặt được nhưng không còn giữ cho đối tác, báo để kinh doanh biết
+      const pastCutoff = c.allotmentKind === AllotmentKind.HARD || dto.rooms === 0 ? 0 : nights.filter((n) => addDays(bd, c.cutoffDays) > n).length;
+      return { nights: nights.length, rooms: dto.rooms, pastCutoff };
     });
-  }
-
-  /**
-   * Bảng kê phòng mua đứt không dùng: các đêm đã qua trong khoảng [from, to), phòng giữ trừ phòng đã ở, nhân giá hợp đồng.
-   * Dùng để xuất hoá đơn cho đối tác; ghi công nợ tự động sẽ làm cùng module công nợ.
-   */
-  async hardBlockStatement(contractId: string, from: string, to: string) {
-    const c = await this.contract(contractId);
-    if (c.allotmentKind !== AllotmentKind.HARD) throw new BadRequestException('Hợp đồng không phải mua đứt');
-    const rate = new Map(c.rates.map((r) => [r.roomTypeId, r]));
-    const cells = (await allotmentCells(this.prisma, c.propertyId, from, to, contractId)).filter((x) => x.past && x.rooms > x.picked);
-    const lines = cells.map((x) => {
-      const r = rate.get(x.roomTypeId);
-      const unused = x.rooms - x.picked;
-      return { night: x.night, roomType: r?.roomType.name ?? x.roomTypeId, rooms: x.rooms, used: x.picked, unused, rate: r?.rate ?? 0n, amount: (r?.rate ?? 0n) * BigInt(unused) };
-    });
-    return { contract: { id: c.id, code: c.code, agent: c.agent.name, taxCode: c.agent.taxCode }, from, to, lines, unusedNights: lines.reduce((a, l) => a + l.unused, 0), total: lines.reduce((a, l) => a + l.amount, 0n) };
   }
 
   async allotments(contractId: string, from: string, to: string) {

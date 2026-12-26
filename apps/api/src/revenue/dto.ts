@@ -38,5 +38,7 @@ export class CheckQuery {
   @IsUUID() roomTypeId: string;
   @Matches(DATE) checkIn: string;
   @Matches(DATE) checkOut: string;
+  /** số phòng của hạng này trong đặt phòng (để biết có lấn phòng đang giữ cho đối tác không) */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) rooms?: number;
   @IsOptional() @IsIn(['1']) strict?: string;
 }

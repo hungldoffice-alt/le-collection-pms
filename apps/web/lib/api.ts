@@ -1,3 +1,4 @@
+import type { AllotmentKindCode } from '@lc/shared';
 /* Gọi API NestJS. Số tiền trả về dạng chuỗi, đổi sang BigInt khi cần tính. */
 const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 /**
@@ -362,7 +363,11 @@ export interface SalesContract {
   code: string;
   propertyId: string;
   rateType: 'NET' | 'COMMISSION';
-  allotmentKind: 'SOFT' | 'HARD';
+  allotmentKind: AllotmentKindCode;
+  commitBp: number | null;
+  commitBasis: 'MONTH' | 'CONTRACT';
+  penaltyBp: number;
+  endedOn: string | null;
   commissionBp: number;
   validFrom: string;
   validTo: string;
@@ -374,6 +379,11 @@ export interface SalesContract {
   agent: { id: string; code: string; name: string; kind: string };
   rates: { roomTypeId: string; rate: string; roomType: { code: string; name: string; baseRate: string } }[];
   _count: { reservations: number };
+}
+export interface AllotmentPerformance {
+  businessDate: string;
+  rows: { contractId: string; code: string; agent: string; isActive: boolean; kind: AllotmentKindCode; commitBp: number | null; commitBasis: 'MONTH' | 'CONTRACT'; cutoffDays: number; contracted: number; picked: number; usedBp: number; guaranteed: number; shortfall: number; amount: string; outstanding: number; releasing: number; nextRelease: string | null }[];
+  due: { contractId: string; code: string; agent: string; period: string; amount: string; shortfall: number }[];
 }
 export interface AllotmentBoard {
   nights: string[];

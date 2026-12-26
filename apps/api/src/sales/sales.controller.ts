@@ -4,9 +4,10 @@ import type { Response } from 'express';
 import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { AgentBookingDto, CommissionQuery, CreateAgentDto, CreateContractDto, PayCommissionsDto, RangeQuery, SetAllotmentDto, SetContractSeasonsDto, UpdateAgentDto, UpdateContractDto, VoidCommissionDto } from './dto';
+import { AgentBookingDto, CommissionQuery, CreateAgentDto, CreateContractDto, PayCommissionsDto, RangeQuery, SetAllotmentDto, SetContractSeasonsDto, SettleAllotmentDto, UpdateAgentDto, UpdateContractDto, VoidCommissionDto, VoidSettlementDto } from './dto';
 import { SalesService } from './sales.service';
 import { AllotmentReleaseService } from './allotment-release.service';
+import { AllotmentSettlementService } from './allotment-settlement.service';
 
 /** Kinh doanh quản lý đối tác, hợp đồng, allotment; lễ tân xem và đặt phòng theo hợp đồng; kế toán chi hoa hồng. */
 const SALES = [Role.SALES, Role.MANAGER];
@@ -16,7 +17,7 @@ const PAY = [Role.ACCOUNTANT, Role.MANAGER];
 
 @Controller()
 export class SalesController {
-  constructor(private readonly sales: SalesService, private readonly ex: ExportService, private readonly release: AllotmentReleaseService) {}
+  constructor(private readonly sales: SalesService, private readonly ex: ExportService, private readonly release: AllotmentReleaseService, private readonly settlement: AllotmentSettlementService) {}
 
   @Allow(VIEW, 'any')
   @Get('sales/agents')
@@ -102,7 +103,36 @@ export class SalesController {
   @Allow([...VIEW], 'contract')
   @Get('contracts/:id/hard-block-statement')
   hardBlock(@Param('id', ParseUUIDPipe) id: string, @Query() q: RangeQuery) {
-    return this.sales.hardBlockStatement(id, q.from, q.to);
+    return this.settlement.statement(id, q.from, q.to);
+  }
+
+  /** Các kỳ chốt của hợp đồng mua đứt / cam kết: số liệu tính lại, biên bản đã chốt */
+  @Allow(VIEW, 'contract')
+  @Get('contracts/:id/allotment-settlements')
+  settlements(@Param('id', ParseUUIDPipe) id: string) {
+    return this.settlement.periods(id);
+  }
+
+  @Allow(PAY, 'contract')
+  @Post('contracts/:id/allotment-settlements')
+  @Perm('AR.ALLOTMENT')
+  settle(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SettleAllotmentDto, @CurrentUser() u: AuthUser) {
+    return this.settlement.settle(id, dto, u);
+  }
+
+  @Allow(PAY, 'contract')
+  @Post('contracts/:id/allotment-settlements/:settlementId/void')
+  @HttpCode(200)
+  @Perm('AR.ALLOTMENT')
+  voidSettlement(@Param('id', ParseUUIDPipe) id: string, @Param('settlementId', ParseUUIDPipe) sid: string, @Body() dto: VoidSettlementDto, @CurrentUser() u: AuthUser) {
+    return this.settlement.void(id, sid, dto.reason, u);
+  }
+
+  /** Quỹ phòng theo hợp đồng trong khoảng đêm: đã dùng, sắp nhả, thiếu cam kết dự kiến, kỳ chờ chốt */
+  @Allow(VIEW, 'param:propertyId')
+  @Get('properties/:propertyId/allotment-performance')
+  performance(@Param('propertyId') pid: string, @Query() q: RangeQuery) {
+    return this.settlement.performance(pid, q.from, q.to);
   }
 
   @Allow(VIEW, 'param:propertyId')

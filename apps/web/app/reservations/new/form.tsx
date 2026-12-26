@@ -154,19 +154,19 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
     })).then((rows) => !stop && setQuotes(Object.fromEntries(rows)));
     return () => { stop = true; };
   }, [planId, typeKey, stay.checkIn, stay.checkOut, nights, propertyId, promoKey]);
-  // giới hạn bán (ngừng bán, CTA/CTD, số đêm tối thiểu…): chỉ cảnh báo, lễ tân vẫn được tạo
+  // giới hạn bán (ngừng bán, CTA/CTD, số đêm tối thiểu…, phòng đang giữ cho đối tác / đoàn): quản lý duyệt kèm lý do
   const [limits, setLimits] = useState<RestrictionWarning[]>([]);
   useEffect(() => {
     if (!typeKey || nights < 1) return setLimits([]);
     let stop = false;
     Promise.all(typeKey.split(',').map(async (t) => {
-      const r = await restrictionCheck(propertyId, { roomTypeId: t, checkIn: stay.checkIn, checkOut: stay.checkOut });
+      const r = await restrictionCheck(propertyId, { roomTypeId: t, checkIn: stay.checkIn, checkOut: stay.checkOut, rooms: String(Math.max(1, picked.filter((x) => x.typeId === t).length)) });
       const name = picked.find((x) => x.typeId === t)?.typeName ?? '';
       return (r.data?.warnings ?? []).map((w) => ({ ...w, message: `${name}: ${w.message}` }));
     })).then((rows) => !stop && setLimits(rows.flat()));
     return () => { stop = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typeKey, stay.checkIn, stay.checkOut, nights, propertyId]);
+  }, [typeKey, picked.length, stay.checkIn, stay.checkOut, nights, propertyId]);
   const planQuote = (typeId: string) => { const q = quotes[typeId]; return q && typeof q !== 'string' ? q : null; };
   const quoteErr = planId ? Object.values(quotes).find((q) => typeof q === 'string') as string | undefined : undefined;
   const total = useMemo(

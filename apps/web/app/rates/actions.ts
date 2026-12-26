@@ -30,7 +30,7 @@ export const quote = async (propertyId: string, q: { ratePlanId: string; roomTyp
 export const createPromotion = async (propertyId: string, body: Record<string, unknown>) => withNotice(run(() => send(`/properties/${propertyId}/promotions`, 'POST', body)), (d) => `Đã tạo khuyến mãi${tag(d, body)}`);
 export const updatePromotion = async (id: string, body: Record<string, unknown>) => withNotice(run(() => send(`/promotions/${id}`, 'PATCH', body)), (d) => `Đã cập nhật khuyến mãi${tag(d, body)}`);
 export type RestrictionWarning = { code: string; date: string; message: string };
-export const restrictionCheck = async (propertyId: string, q: { roomTypeId: string; checkIn: string; checkOut: string }) =>
+export const restrictionCheck = async (propertyId: string, q: { roomTypeId: string; checkIn: string; checkOut: string; rooms?: string }) =>
   run(() => api<{ warnings: RestrictionWarning[] }>(`/properties/${propertyId}/restriction-check?${new URLSearchParams(q).toString()}`), []);
 export const setRestrictions = async (
   propertyId: string,
