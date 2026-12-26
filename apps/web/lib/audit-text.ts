@@ -4,6 +4,9 @@
  * Thứ tự tra: câu riêng của mã (EXACT) → động từ theo đuôi mã + tên đối tượng → giữ nguyên mã.
  */
 const EXACT: Record<string, string> = {
+  'sales.allotment.set': 'đặt quỹ phòng cho đối tác',
+  'sales.allotment.settle': 'chốt quỹ phòng mua đứt, cam kết sang công nợ đối tác',
+  'sales.allotment.settle_void': 'huỷ biên bản chốt quỹ phòng',
   'auth.login': 'đăng nhập',
   'auth.change_password': 'đổi mật khẩu',
   'auth.mfa_enable': 'bật xác thực hai bước',

@@ -135,6 +135,9 @@ export const CONFIRM_RULES = {
   'hk.lock_clear': { level: 1, label: 'Xử lý xong lỗi khoá cửa (phòng được hệ thống xếp cho khách trở lại)' },
   'tax.adjustment_void': { level: 2, label: 'Huỷ khoản điều chỉnh thu nhập tính thuế TNDN' },
   'sm.attrition_review': { level: 2, label: 'Soát hụt phòng / ăn uống ngay (ghi phí phạt vào folio tổng của đoàn)' },
+  'sm.allotment_settle': { level: 1, label: 'Chốt kỳ quỹ phòng' },
+  'sm.allotment_void': { level: 2, label: 'Huỷ biên bản chốt quỹ phòng' },
+  'sm.contract_stop': { level: 2, label: 'Ngừng hợp đồng' },
   'iv.laundry_deliver': { level: 1, label: 'Giao đồ giặt (đồ khách: ghi tiền giặt vào folio)' },
   'iv.laundry_cancel': { level: 2, label: 'Huỷ phiếu giặt' },
   'iv.laundry_claim_decide': { level: 2, label: 'Quyết định khiếu nại đồ giặt (chấp nhận bồi thường / từ chối)' },
@@ -196,5 +199,5 @@ export const confirmLevel = (a: ConfirmAction): ConfirmLevel => CONFIRM_RULES[a]
 export const MIN_REASON = 3;
 /** Thao tác đụng tới tiền (huỷ dòng, điều chỉnh giảm, hoàn tiền mặt, giảm giá bill): lý do tối thiểu 10 ký tự, ghi nhật ký */
 export const MONEY_REASON = 10;
-export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke', 'pc.budget_override', 'fleet.void', 'iv.local_purchase_void', 'sec.integrity_clear', 'sm.affiliate_void', 'pc.price_override', 'pc.price_reject', 'gl.year_close', 'hr.tip_void', 'pc.buy_despite_transfer', 'env.haz_void', 'pos.package_void', 'sys.finops_cost_void', 'sys.maintenance_cancel', 'pc.spec_retire', 'pc.spec_waive', 'hk.lost_dispose', 'fin.voucher_reinstate', 'tax.adjustment_void', 'iv.laundry_cancel', 'iv.laundry_claim_decide', 'sm.econtract_void', 'loy.velocity_reject', 'iv.recall_execute', 'prop.readiness_na', 'fa.capex_retention_release', 'pc.freight_claim_writeoff', 'iv.packaging_loss', 'fin.profit_share_void'];
+export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke', 'pc.budget_override', 'fleet.void', 'iv.local_purchase_void', 'sec.integrity_clear', 'sm.affiliate_void', 'pc.price_override', 'pc.price_reject', 'gl.year_close', 'hr.tip_void', 'pc.buy_despite_transfer', 'env.haz_void', 'pos.package_void', 'sys.finops_cost_void', 'sys.maintenance_cancel', 'pc.spec_retire', 'pc.spec_waive', 'hk.lost_dispose', 'fin.voucher_reinstate', 'tax.adjustment_void', 'iv.laundry_cancel', 'iv.laundry_claim_decide', 'sm.econtract_void', 'sm.allotment_void', 'loy.velocity_reject', 'iv.recall_execute', 'prop.readiness_na', 'fa.capex_retention_release', 'pc.freight_claim_writeoff', 'iv.packaging_loss', 'fin.profit_share_void'];
 export const reasonMin = (a: ConfirmAction): number => (MONEY_REASON_ACTIONS.includes(a) ? MONEY_REASON : MIN_REASON);

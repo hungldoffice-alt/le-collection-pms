@@ -201,6 +201,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `AR.PAYMENT` | Thu công nợ, đối trừ, bỏ đối trừ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AR.DUNNING` | Nhắc nợ đối tác theo mốc (sao kê T-3, T+1, T+15), xem khoá tín dụng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.SHADOW` | Xem kết quả chạy song song bộ tính giá / thuế mới với bộ đang dùng (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
+| `AR.ALLOTMENT` | Chốt phòng mua đứt không dùng / thiếu cam kết của đại lý theo kỳ, chuyển công nợ đối tác; huỷ biên bản chốt | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AR.CREDIT.OVERRIDE` | Cho phép tạm vượt khoá tín dụng của đối tác quá hạn (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
 | `GL.EXPORT` | Ánh xạ tài khoản và xuất chứng từ ghi sổ sang MISA / FAST | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AR.TRANSFER` | Chuyển folio sang công nợ (city ledger) | ✓ | ✓ | ✓ |  |  |  |  |  |  |

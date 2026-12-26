@@ -43,7 +43,7 @@ function cycles(edges: Map<string, Set<string>>): string[] {
 }
 
 /** Vòng thư mục đã có trước Phase 80 (sửa dần; không thêm vòng mới) */
-const KNOWN_DIR_CYCLES = ['accounting > finance > accounting', 'ar > folio > ar', 'folio > vouchers > folio', 'reservations > revenue > reservations', 'mice > sales > mice'];
+const KNOWN_DIR_CYCLES = ['accounting > finance > accounting', 'ar > folio > ar', 'folio > vouchers > folio', 'reservations > revenue > reservations'];
 
 describe('Kiến trúc (Phase 80)', () => {
   it('NestJS module không import vòng', () => {

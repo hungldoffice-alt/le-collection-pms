@@ -39,6 +39,11 @@ export class CreateContractDto {
   @IsOptional() @Matches(/^[A-Z0-9-]{3,30}$/) code?: string;
   @IsEnum(ContractRateType) rateType: ContractRateType;
   @IsOptional() @IsEnum(AllotmentKind) allotmentKind?: AllotmentKind;
+  /** hợp đồng cam kết (COMMIT): tỷ lệ quỹ phòng bảo đảm dùng tối thiểu, bắt buộc */
+  @IsOptional() @Type(() => Number) @Min(1) @Max(100) commitPct?: number;
+  @IsOptional() @IsIn(['MONTH', 'CONTRACT']) commitBasis?: 'MONTH' | 'CONTRACT';
+  /** tỷ lệ giá hợp đồng trả cho phòng-đêm thiếu / không dùng (COMMIT, HARD), mặc định 100% */
+  @IsOptional() @Type(() => Number) @Min(1) @Max(100) penaltyPct?: number;
   @IsOptional() @Type(() => Number) @Min(0) @Max(50) commissionPct?: number;
   @Matches(DATE) validFrom: string;
   @Matches(DATE) validTo: string;
@@ -53,6 +58,11 @@ export class UpdateContractDto {
   @IsOptional() @IsInt() @Min(0) @Max(90) cutoffDays?: number;
   @IsOptional() @Type(() => Number) @Min(0) @Max(50) commissionPct?: number;
   @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => RateInput) rates?: RateInput[];
+  @IsOptional() @Type(() => Number) @Min(1) @Max(100) commitPct?: number;
+  @IsOptional() @IsIn(['MONTH', 'CONTRACT']) commitBasis?: 'MONTH' | 'CONTRACT';
+  @IsOptional() @Type(() => Number) @Min(1) @Max(100) penaltyPct?: number;
+  /** bắt buộc khi ngừng, rút ngắn hạn hoặc giảm điều khoản của hợp đồng mua đứt / cam kết (chỉ quản lý) */
+  @IsOptional() @IsString() @MinLength(5) @MaxLength(300) reason?: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
 }
 
@@ -62,7 +72,9 @@ export class SetAllotmentDto {
   @Matches(DATE) from: string;
   @Matches(DATE) to: string;
   @IsInt() @Min(0) @Max(500) rooms: number;
-  /** bắt buộc khi giảm allotment của hợp đồng mua đứt (chỉ quản lý) */
+  /** chỉ áp các thứ này trong tuần (1 = thứ Hai … 7 = Chủ nhật); trống = mọi đêm */
+  @IsOptional() @IsArray() @ArrayMaxSize(7) @IsInt({ each: true }) @Min(1, { each: true }) @Max(7, { each: true }) weekdays?: number[];
+  /** bắt buộc khi giảm allotment của hợp đồng mua đứt / cam kết (chỉ quản lý) */
   @IsOptional() @IsString() @MinLength(5) @MaxLength(300) reason?: string;
 }
 
@@ -107,4 +119,16 @@ export class ContractSeasonDto {
 
 export class SetContractSeasonsDto {
   @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => ContractSeasonDto) seasons: ContractSeasonDto[];
+}
+
+export class SettleAllotmentDto {
+  /** YYYY-MM, hoặc CONTRACT khi cam kết tính cho cả thời hạn hợp đồng */
+  @Matches(/^(\d{4}-(0[1-9]|1[0-2])|CONTRACT)$/, { message: 'Kỳ chốt dạng YYYY-MM hoặc CONTRACT' }) period: string;
+  /** số tiền người chốt đang thấy: khác số tính lại thì từ chối, để không chốt theo số cũ trên màn hình */
+  @Matches(VND) expectedAmount: string;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+export class VoidSettlementDto {
+  @IsString() @MinLength(10) @MaxLength(300) reason: string;
 }
