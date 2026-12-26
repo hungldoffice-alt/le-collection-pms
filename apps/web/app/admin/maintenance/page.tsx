@@ -7,6 +7,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { ScheduleForm, WindowActions } from './client';
+import { NoAccess } from '@/components/pms/no-access';
 
 type Win = {
   id: string; startsAt: string; endsAt: string; message: string; urgent: boolean; urgentReason: string | null; createdBy: string; createdAt: string;
@@ -22,7 +23,7 @@ export default async function MaintenancePage() {
   const me = await api<Me>('/auth/me');
   const admin = me.roles.some((r) => r.role === 'ADMIN');
   const chain = me.roles.some((r) => r.propertyId === null);
-  if (!admin && !(chain && hasPermAt(me, 'SYS.MAINTENANCE', null))) return <EmptyState title="Chỉ quản trị hệ thống hoặc tài khoản cấp chuỗi có quyền SYS.MAINTENANCE lên lịch bảo trì" />;
+  if (!admin && !(chain && hasPermAt(me, 'SYS.MAINTENANCE', null))) return <NoAccess what="lên lịch bảo trì hệ thống" who="quản trị hệ thống và tài khoản cấp chuỗi" code="SYS.MAINTENANCE" />;
   let list: Win[];
   let st: Status;
   try {

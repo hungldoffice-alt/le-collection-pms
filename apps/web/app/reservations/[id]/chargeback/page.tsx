@@ -36,7 +36,7 @@ export default async function ChargebackPage(props: { params: Promise<{ id: stri
     e = ev;
     pid = ov.property.id;
   } catch (err) {
-    return <Alert variant="destructive">{err instanceof ApiError && err.status === 403 ? 'Cần quyền CH.CHARGEBACK (kế toán, quản lý) để lập hồ sơ này.' : 'Không tải được đặt phòng.'}</Alert>;
+    return <Alert variant="destructive">{err instanceof ApiError && err.status === 403 ? 'Tài khoản của bạn chưa được cấp quyền lập hồ sơ tranh chấp thẻ. Việc này dành cho kế toán và quản lý.' : 'Không tải được đặt phòng.'}</Alert>;
   }
   const r = e.reservation;
   return (

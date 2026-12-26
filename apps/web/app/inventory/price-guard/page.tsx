@@ -93,7 +93,7 @@ export default async function PriceGuardPage(props0: { searchParams: Promise<{ p
             </table>
           </div>
         )}
-        {!canDecide && holds.some((h) => h.status === 'PENDING') && <p className="text-xs text-muted-foreground">Duyệt giá cần quyền PC.PRICE.OVERRIDE (quản trị hệ thống, kế toán trưởng). Báo người có quyền vào trang này để quyết.</p>}
+        {!canDecide && holds.some((h) => h.status === 'PENDING') && <p className="text-xs text-muted-foreground">Duyệt giá do quản trị hệ thống hoặc kế toán trưởng quyết. Báo người có quyền vào trang này để quyết.</p>}
       </section>
 
       {finance && (

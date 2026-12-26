@@ -9,6 +9,7 @@ import { ExportButtons } from '@/components/pms/export-buttons';
 import { Alert } from '@/components/ui/alert';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
+import { NoAccess } from '@/components/pms/no-access';
 
 type Row = {
   segment: Segment; bookings: number; roomNights: number; compNights: number; netRevenue: string; promo: string; commission: string;
@@ -35,7 +36,7 @@ export default async function SegmentMarginPage(
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'RM.SEGMENT', p.id) && p.kind !== 'SPA' && p.kind !== 'RESTAURANT');
-  if (!mine.length) return <EmptyState title="Chỉ quản lý, kế toán, kinh doanh có quyền RM.SEGMENT xem lợi nhuận theo phân khúc" />;
+  if (!mine.length) return <NoAccess what="xem lợi nhuận theo phân khúc" who="quản lý, kế toán và kinh doanh" code="RM.SEGMENT" />;
   const today = vnToday();
   const from = DAY.test(searchParams.from ?? '') ? searchParams.from! : `${today.slice(0, 7)}-01`;
   const to = DAY.test(searchParams.to ?? '') ? searchParams.to! : today;

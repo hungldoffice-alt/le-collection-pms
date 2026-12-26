@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { CopyLink, ReviewButton } from './client';
+import { NoAccess } from '@/components/pms/no-access';
 
 type Board = {
   businessDate: string;
@@ -25,7 +26,7 @@ export default async function PrearrivalPage(props0: { searchParams: Promise<{ p
   const can = (pid: string) => isAdmin || (me.roles.some((r) => ['FRONT_OFFICE', 'MANAGER'].includes(r.role) && (r.propertyId === null || r.propertyId === pid)) && !!me.perms?.some((x) => (x.propertyId === null || x.propertyId === pid) && x.codes.includes('FO.PREARRIVAL')));
   const mine = props.filter((p) => p.status !== 'CLOSED' && hasRooms(p.kind) && can(p.id));
   const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0]?.id;
-  if (!pid) return <EmptyState title="Chỉ lễ tân và quản lý được cấp quyền nhận phòng trước (FO.PREARRIVAL) mới xem được trang này" />;
+  if (!pid) return <NoAccess what="làm nhận phòng trước" who="lễ tân và quản lý" code="FO.PREARRIVAL" />;
   const days = [3, 7, 14].includes(Number(searchParams.days)) ? Number(searchParams.days) : 7;
   const b = await api<Board>(`/properties/${pid}/prearrival?days=${days}`).catch(() => null);
   return (

@@ -22,7 +22,7 @@ export default async function BusinessInterruptionPrint(
   try {
     r = await api<LossReport>(`/properties/${pid}/business-interruption?${q.qs}`);
   } catch (err) {
-    return <Alert variant="destructive">{err instanceof ApiError && err.status === 403 ? 'Cần quyền BI.LOSS.REPORT (kế toán, quản lý) để in báo cáo này.' : err instanceof ApiError ? err.message : 'Không tải được báo cáo.'}</Alert>;
+    return <Alert variant="destructive">{err instanceof ApiError && err.status === 403 ? 'Tài khoản của bạn chưa được cấp quyền in báo cáo này. Việc này dành cho kế toán và quản lý.' : err instanceof ApiError ? err.message : 'Không tải được báo cáo.'}</Alert>;
   }
   const ev = r.eventId ? r.events.find((e) => e.id === r.eventId) : null;
   return (

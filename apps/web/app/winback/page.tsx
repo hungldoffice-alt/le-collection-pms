@@ -7,6 +7,7 @@ import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { Reopen, RunNow, WinbackSettings } from './client';
+import { NoAccess } from '@/components/pms/no-access';
 
 type Setting = { setting: { enabled: boolean; promotionId: string | null; validDays: number; updatedBy: string | null; updatedAt: string | null }; promotions: { id: string; code: string; name: string }[] };
 type Report = {
@@ -34,7 +35,7 @@ export default async function WinbackPage(
   const perm = (pid: string) => isAdmin || !!me.perms?.some((x) => (x.propertyId === null || x.propertyId === pid) && x.codes.includes('SM.WINBACK'));
   const mine = props.filter((p) => p.status !== 'CLOSED' && hasRooms(p.kind) && at(['MANAGER', 'SALES', 'FRONT_OFFICE'], p.id) && perm(p.id));
   const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0]?.id;
-  if (!pid) return <EmptyState title="Chỉ kinh doanh và quản lý được cấp quyền mời khách quay lại (SM.WINBACK) mới xem được trang này" />;
+  if (!pid) return <NoAccess what="mời khách quay lại" who="kinh doanh và quản lý" code="SM.WINBACK" />;
   const canEdit = at(['MANAGER', 'SALES'], pid);
   const bd = mine.find((p) => p.id === pid)!.businessDate.slice(0, 10);
   const iso = /^\d{4}-\d{2}-\d{2}$/;

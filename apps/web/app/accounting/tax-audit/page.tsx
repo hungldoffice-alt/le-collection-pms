@@ -6,9 +6,10 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import type { Me, Property } from '@/lib/api';
 import { money } from '@/lib/format';
 import { hasPermAt } from '@/lib/perm';
-import { api } from '@/lib/server-api';
+import { api, ApiError } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { ui } from '@/lib/ui';
+import { NoAccess } from '@/components/pms/no-access';
 
 type Buckets = Record<'earned' | 'invoiced' | 'notYetInvoiced' | 'priorYearRevenueInvoiced' | 'nextYearRevenueInvoiced' | 'earnedOnPriorInvoices' | 'invoiceFolioDifference' | 'unlinkedInvoices', string>;
 type Pack = {
@@ -36,12 +37,14 @@ export default async function TaxAuditPage(props0: { searchParams: Promise<{ yea
   const me = await api<Me>('/auth/me');
   const props = await api<Property[]>('/properties').catch(() => [] as Property[]);
   const global = me.roles.some((r) => r.propertyId === null && ['ADMIN', 'ACCOUNTANT', 'MANAGER'].includes(r.role));
-  if (!global && !props.some((p) => hasPermAt(me, 'TAX.AUDIT', p.id))) return <EmptyState title="Phần này dành cho kế toán và quản lý" />;
+  if (!global && !props.some((p) => hasPermAt(me, 'TAX.AUDIT', p.id))) return <NoAccess what="xem gói đối chiếu thuế năm" who="kế toán và quản lý" code="TAX.AUDIT" />;
   const thisYear = new Date(Date.now() + 7 * 3600_000).getUTCFullYear();
   const year = searchParams.year && /^20\d{2}$/.test(searchParams.year) ? +searchParams.year : thisYear;
   const pid = searchParams.property && props.some((p) => p.id === searchParams.property) ? searchParams.property : global ? '' : props.find((p) => hasPermAt(me, 'TAX.AUDIT', p.id))?.id ?? '';
   const qs = `year=${year}${pid ? `&propertyId=${pid}` : ''}`;
-  const p = await api<Pack>(`/accounting/tax-audit-pack?${qs}`);
+  const p = await api<Pack>(`/accounting/tax-audit-pack?${qs}`).catch((e) => { if (e instanceof ApiError && e.status === 403) return null; throw e; });
+  // Máy chủ đòi quyền này cả với kế toán, quản lý cấp chuỗi: thiếu thì báo rõ, không để trang lỗi
+  if (!p) return <NoAccess what="xem gói đối chiếu thuế năm" who="kế toán và quản lý" code="TAX.AUDIT" />;
   const ok = p.value.unexplained === '0' && p.vat.unexplained === '0';
   const link = (y: number, prop = pid) => `/accounting/tax-audit?year=${y}${prop ? `&property=${prop}` : ''}`;
   return (

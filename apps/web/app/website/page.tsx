@@ -2,6 +2,7 @@ import { AdminCode } from '@/components/pms/access';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { api, ApiError } from '@/lib/server-api';
 import { WebsiteAdmin } from './client';
+import { NoAccess } from '@/components/pms/no-access';
 
 type Status = { configured: boolean; siteUrl: string | null; canApprove: boolean };
 
@@ -14,7 +15,7 @@ export default async function WebsitePage() {
   try {
     st = await api<Status>('/website/status');
   } catch (e) {
-    if (e instanceof ApiError && e.status === 403) return <EmptyState title="Chỉ quản lý và kinh doanh được cấp quyền Website (SM.WEBSITE) mới vào được trang này" />;
+    if (e instanceof ApiError && e.status === 403) return <NoAccess what="quản lý website" who="quản lý và kinh doanh" code="SM.WEBSITE" />;
     throw e;
   }
   return (

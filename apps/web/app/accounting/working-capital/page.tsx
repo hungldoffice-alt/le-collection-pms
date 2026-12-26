@@ -6,6 +6,7 @@ import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { Badge } from '@/components/ui/badge';
 import { api, ApiError } from '@/lib/server-api';
 import { ui } from '@/lib/ui';
+import { NoAccess } from '@/components/pms/no-access';
 
 interface Flag { metric: 'DSO' | 'DIO' | 'DPO' | 'CCC'; level: 'WARN' | 'HIGH'; message: string }
 interface Month { month: string; dso: number | null; dio: number | null; dpo: number | null; ccc: number | null; arAvg: string; invAvg: string; apAvg: string; revenue: string; cogs: string; purchases: string; arClose: string; invClose: string; apClose: string; partial: boolean; flags: Flag[] }
@@ -62,7 +63,7 @@ export default async function WorkingCapitalPage(props: { searchParams: Promise<
   try {
     v = await api<View>(`/finance/working-capital?months=${months}`);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 403) return <EmptyState title="Cần quyền FIN.WORKING_CAPITAL ở mọi cơ sở của ít nhất một pháp nhân" />;
+    if (e instanceof ApiError && e.status === 403) return <NoAccess what="xem vốn lưu động" who="kế toán và quản lý được giao mọi cơ sở của ít nhất một pháp nhân" code="FIN.WORKING_CAPITAL" />;
     throw e;
   }
   const t = v.thresholds;
