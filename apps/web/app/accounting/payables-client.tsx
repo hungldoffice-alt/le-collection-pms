@@ -1,6 +1,7 @@
 'use client';
 import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
+import { followVatDate, suggestedVatBp } from '@lc/shared';
 import { useState, useTransition } from 'react';
 import { vnd, type LedgerAccountRow, type Property, type Supplier } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -36,7 +37,7 @@ function useAct() {
 }
 
 export function PurchaseInvoiceForm({ suppliers, accounts, props, defaultProperty }: { suppliers: Supplier[]; accounts: LedgerAccountRow[]; props: Property[]; defaultProperty: string }) {
-  const blank = { supplierId: '', propertyId: defaultProperty || props[0]?.id || '', serial: '', invoiceNo: '', invoiceDate: today(), description: '', expenseAccount: '152', usaliDept: 'FB', net: '', vatRateBp: '800', vat: '' };
+  const blank = { supplierId: '', propertyId: defaultProperty || props[0]?.id || '', serial: '', invoiceNo: '', invoiceDate: today(), description: '', expenseAccount: '152', usaliDept: 'FB', net: '', vatRateBp: String(suggestedVatBp(today())), vat: '' };
   const [f, setF] = useState(blank);
   const { act, pending, note } = useAct();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: ['net', 'vat', 'invoiceNo'].includes(k) ? digits(e.target.value) : e.target.value });
@@ -49,7 +50,7 @@ export function PurchaseInvoiceForm({ suppliers, accounts, props, defaultPropert
       <div className="grid grid-cols-3 gap-2 text-xs">
         <label>Ký hiệu<input className={input} placeholder="1C25TAA" value={f.serial} onChange={set('serial')} /></label>
         <label>Số HĐ<input className={input} inputMode="numeric" value={f.invoiceNo} onChange={set('invoiceNo')} /></label>
-        <label>Ngày HĐ<DateInput className={input} value={f.invoiceDate} onChange={set('invoiceDate')} /></label>
+        <label>Ngày HĐ<DateInput className={input} value={f.invoiceDate} onChange={(e) => setF({ ...f, invoiceDate: e.target.value, vatRateBp: followVatDate(f.vatRateBp, f.invoiceDate, e.target.value) })} /></label>
       </div>
       <input className={input} placeholder="Nội dung mua hàng" aria-label="Nội dung mua hàng" value={f.description} onChange={set('description')} />
       <div className="grid grid-cols-2 gap-2 text-xs">

@@ -3,7 +3,7 @@ import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useEffect, useState } from 'react';
 import { Copy, Plus, Trash2 } from 'lucide-react';
-import { BLUEPRINT_GROUP_INFO, BLUEPRINT_GROUPS, BLUEPRINT_ITEM_LABEL, blueprintApplies, hasRooms, PROPERTY_ID_RE, PROPERTY_KINDS, PROPERTY_STATUS, PROPERTY_TRANSITIONS, type PropertyStatusCode } from '@lc/shared';
+import { BLUEPRINT_GROUP_INFO, BLUEPRINT_GROUPS, BLUEPRINT_ITEM_LABEL, blueprintApplies, hasRooms, PROPERTY_ID_RE, PROPERTY_KINDS, PROPERTY_STATUS, PROPERTY_TRANSITIONS, suggestedVatBp, type PropertyStatusCode } from '@lc/shared';
 import type { PropertySettings } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useConfirm } from '@/components/pms/confirm';
@@ -70,7 +70,7 @@ const countRooms = (s: string) =>
 export function NewPropertyDialog({ templates }: { templates: PropertySettings[] }) {
   const ask = useConfirm();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ id: 'LE_', name: '', shortName: '', kind: 'HOTEL', address: '', sc: '5', vat: '800', businessDate: '', copyFrom: '', suffix: '' });
+  const [f, setF] = useState({ id: 'LE_', name: '', shortName: '', kind: 'HOTEL', address: '', sc: '5', vat: String(suggestedVatBp(new Date(Date.now() + 7 * 3600_000).toISOString())), businessDate: '', copyFrom: '', suffix: '' });
   const [copy, setCopy] = useState<Set<string>>(new Set(['SALES', 'FNB', 'HR', 'FINANCE', 'QA', 'OPS']));
   const bp = useBlueprint(f.copyFrom);
   const [rts, setRts] = useState<RT[]>([blankRt()]);

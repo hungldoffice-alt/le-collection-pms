@@ -1,6 +1,6 @@
 import { PaymentMethod } from '@lc/db';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { POSTABLE_DEPARTMENTS } from '@lc/shared';
 
 export class PostChargeDto {
@@ -107,6 +107,8 @@ export class AdjustmentChargeDto {
   @IsIn(POSTABLE_DEPARTMENTS) department: string;
   @Matches(/^-?\d{1,15}$/, { message: 'Số tiền là số nguyên VND, âm để giảm' }) gross: string;
   @IsString() @MinLength(3) @MaxLength(200) description: string;
+  /** Ngày khách dùng dịch vụ (trong kỳ ở): quyết định thuế suất. Bỏ trống = đêm cuối của kỳ ở */
+  @IsOptional() @IsDateString() serviceDate?: string;
 }
 
 export class AddFolioDto {

@@ -787,7 +787,7 @@ export interface KitchenTicket { id: string; station: string; course: number; cr
 export interface KitchenBoard { stations: Record<string, number>; tickets: KitchenTicket[]; left: KitchenTicket[] }
 
 /** Danh mục cơ sở kèm phí phục vụ, thuế mặc định (GET config/properties) */
-export interface PropertySettings { id: string; name: string; shortName?: string | null; kind: string; status: 'SETUP' | 'ACTIVE' | 'SUSPENDED' | 'CLOSED'; openedOn?: string | null; closedOn?: string | null; address: string | null; timezone: string; businessDate: string; serviceChargeBp: number; defaultVatBp: number }
+export interface PropertySettings { id: string; name: string; shortName?: string | null; kind: string; status: 'SETUP' | 'ACTIVE' | 'SUSPENDED' | 'CLOSED'; openedOn?: string | null; closedOn?: string | null; address: string | null; timezone: string; businessDate: string; serviceChargeBp: number; defaultVatBp: number; /** Thuế suất đang áp cho ngày kinh doanh hiện tại */ effectiveVatBp: number }
 export type ReportFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 export type ReportPeriod = 'PREV_DAY' | 'LAST_7_DAYS' | 'MONTH_TO_DATE' | 'PREV_MONTH' | 'NEXT_30_DAYS';
 export interface ReportSchedule { id: string; reportKey: string; title: string; propertyId: string | null; frequency: ReportFrequency; weekday: number | null; monthDay: number | null; hour: number; period: ReportPeriod; periodLabel: string; email: string; isActive: boolean; lastSentOn: string | null; lastError: string | null }

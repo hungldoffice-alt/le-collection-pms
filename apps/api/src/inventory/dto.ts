@@ -176,6 +176,8 @@ export class ReceiveDto {
   @IsOptional() @IsString() @MaxLength(20) invoiceSerial?: string;
   @IsOptional() @IsString() @Matches(/^\d{1,12}$/) invoiceNo?: string;
   @IsOptional() @IsDateString() invoiceDate?: string;
+  /** Thuế suất trên hoá đơn khi khác thuế suất ghi ở đơn mua (đơn lập trước khi đổi thuế) */
+  @IsOptional() @IsInt() @Min(0) @Max(1000) vatRateBp?: number;
   @IsOptional() @Matches(MONEY) vat?: string;
   @IsOptional() @IsString() @MaxLength(300) description?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => ReceiveLineDto) lines!: ReceiveLineDto[];

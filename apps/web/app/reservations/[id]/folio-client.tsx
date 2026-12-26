@@ -1,6 +1,7 @@
 'use client';
 import { GuardButton } from '@/components/pms/guard-button';
 import { OPEN_FOLIO } from './open-folio';
+import { DateInput } from '@/components/pms/date-input';
 import { newId } from '@/lib/uuid';
 import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
@@ -42,7 +43,7 @@ export function FolioPanel({ folioId, resId, label, adjustment = null, open: isO
   const [reason, setReason] = useState('');
   const pick = (id: string) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [chg, setChg] = useState({ department: 'MINIBAR', gross: '', description: '' });
-  const [adj, setAdj] = useState({ department: 'ROOM', sign: '+', gross: '', description: '' });
+  const [adj, setAdj] = useState({ department: 'ROOM', sign: '+', gross: '', description: '', serviceDate: '' });
   const [pending, start] = useTransition();
   const [printDoc, setPrintDoc] = useState<PrintDoc | null>(null);
   const ask = useConfirm();
@@ -184,7 +185,8 @@ export function FolioPanel({ folioId, resId, label, adjustment = null, open: isO
                     <input className={ui.input} inputMode="numeric" placeholder="Số tiền đã gồm phí và VAT" value={groupDigits(adj.gross)} onChange={(e) => setAdj({ ...adj, gross: e.target.value.replace(/\D/g, '') })} aria-label="Số tiền điều chỉnh" />
                   </div>
                   <input className={ui.input} placeholder="Mô tả (ví dụ: ăn uống bỏ sót 24/12)" value={adj.description} onChange={(e) => setAdj({ ...adj, description: e.target.value })} aria-label="Mô tả điều chỉnh" />
-                  <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending || adj.gross === '0'} missing={[!adj.gross && 'số tiền', adj.description.trim().length < 3 && 'mô tả (ít nhất 3 ký tự)']} onClick={() => act(() => addAdjustment(folioId, resId, { department: adj.department, gross: `${adj.sign === '-' ? '-' : ''}${adj.gross}`, description: adj.description.trim() }, idem), () => { setIdem(newId()); setAdj({ ...adj, gross: '', description: '' }); })}>Ghi điều chỉnh</GuardButton>
+                  <label className="block text-xs text-muted-foreground">Ngày khách dùng dịch vụ (để trống là đêm cuối), dùng để lấy đúng thuế suất<DateInput className={ui.input} value={adj.serviceDate} onChange={(e) => setAdj({ ...adj, serviceDate: e.target.value })} /></label>
+                  <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending || adj.gross === '0'} missing={[!adj.gross && 'số tiền', adj.description.trim().length < 3 && 'mô tả (ít nhất 3 ký tự)']} onClick={() => act(() => addAdjustment(folioId, resId, { department: adj.department, gross: `${adj.sign === '-' ? '-' : ''}${adj.gross}`, description: adj.description.trim(), ...(adj.serviceDate ? { serviceDate: adj.serviceDate } : {}) }, idem), () => { setIdem(newId()); setAdj({ ...adj, gross: '', description: '' }); })}>Ghi điều chỉnh</GuardButton>
                   {String(f.totals.balance) === '0' && <button type="button" className={cn(ui.ghost, 'w-full')} disabled={pending} onClick={() => act(() => closeAdjustment(folioId, resId))}>Đóng folio điều chỉnh (không xuất hoá đơn mới)</button>}
                 </div>
               )}

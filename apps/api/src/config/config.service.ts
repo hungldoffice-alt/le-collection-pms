@@ -3,6 +3,7 @@ import { Prisma, Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { AUDITOR_LOG_ENTITIES, can, isAuditor } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
+import { defaultVatBpOn } from '../common/vat-default';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
 import type { AuditQuery, CreateRoomDto, CreateRoomTypeDto, UpdatePropertyDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
 
@@ -48,8 +49,10 @@ export class ConfigService {
   }
 
   /** Danh mục cơ sở (Opera Property / Smile Hotel Information) */
-  properties() {
-    return this.prisma.property.findMany({ orderBy: { id: 'asc' }, select: { id: true, name: true, shortName: true, kind: true, status: true, openedOn: true, closedOn: true, address: true, timezone: true, businessDate: true, serviceChargeBp: true, defaultVatBp: true } });
+  async properties() {
+    const rows = await this.prisma.property.findMany({ orderBy: { id: 'asc' }, select: { id: true, name: true, shortName: true, kind: true, status: true, openedOn: true, closedOn: true, address: true, timezone: true, businessDate: true, serviceChargeBp: true, defaultVatBp: true } });
+    // Thuế suất thật sự áp cho ngày kinh doanh hiện tại: cơ sở để 8% tự về 10% khi hết hạn giảm thuế
+    return rows.map((p) => ({ ...p, effectiveVatBp: defaultVatBpOn(p.defaultVatBp, p.businessDate) }));
   }
 
   async updateProperty(id: string, d: UpdatePropertyDto, u: AuthUser) {

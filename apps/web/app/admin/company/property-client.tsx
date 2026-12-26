@@ -15,7 +15,7 @@ export function PropertyDialog({ p }: { p: PropertySettings }) {
   const [name, setName] = useState(p.name);
   const [address, setAddress] = useState(p.address ?? '');
   const [sc, setSc] = useState(String(p.serviceChargeBp / 100));
-  const [vat, setVat] = useState(String(p.defaultVatBp));
+  const [vat, setVat] = useState(String(p.effectiveVatBp));
   const { go, pending, note, setErr } = useAct();
   const scBp = Math.round(Number(sc) * 100);
   const valid = name.trim().length >= 2 && Number.isFinite(scBp) && scBp >= 0 && scBp <= 1000;
@@ -26,7 +26,7 @@ export function PropertyDialog({ p }: { p: PropertySettings }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{p.name}</DialogTitle>
-          <DialogDescription>Phí phục vụ và thuế mặc định chỉ áp dụng cho các khoản ghi từ bây giờ, không đổi các khoản đã ghi.</DialogDescription>
+          <DialogDescription>Phí phục vụ và thuế mặc định chỉ áp dụng cho các khoản ghi từ bây giờ, không đổi các khoản đã ghi. Để 8% thì phần mềm tự chuyển sang 10% cho các ngày sau 31/12/2026.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           <label className="space-y-1 sm:col-span-2">Tên cơ sở<input className={ui.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></label>
