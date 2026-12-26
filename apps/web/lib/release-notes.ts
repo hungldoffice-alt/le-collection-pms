@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-125',
+    date: '2026-12-26',
+    title: 'Che số thẻ: không còn bỏ sót, không còn che nhầm số điện thoại, số tài khoản',
+    prs: '[125]',
+    items: [
+      { kind: 'Thay đổi', text: 'Số thẻ gõ kèm hạn thẻ, số phòng hay số điện thoại ngay bên cạnh (ví dụ "4111 1111 1111 1111 12/27") trước đây không được che. Nay được che còn 4 số cuối như mọi số thẻ khác. Mã bảo mật (CVV) ghi ngay sau số thẻ và hạn thẻ, hoặc có chữ CVV, CVC đứng trước, cũng bị xoá.' },
+      { kind: 'Thay đổi', text: 'Ghi chú có số phòng đứng liền số điện thoại (ví dụ "Phòng 414 0382605749"), mã đặt phòng đứng liền số phòng, hay hai số điện thoại liền nhau không còn bị che nhầm thành "•••• 5749".' },
+      { kind: 'Thay đổi', text: 'Số tài khoản ngân hàng và mã số thuế (của cơ sở, nhân viên, nhà cung cấp, người mua trên hoá đơn) không còn bị nhận nhầm là số thẻ. Trước đây khoảng 1 trên 10 số tài khoản 13 số bắt đầu bằng 4, hay mã số thuế chi nhánh bắt đầu bằng 4, bị từ chối với câu báo sai định dạng.', roles: [AC, MG, HR] },
+      { kind: 'Thay đổi', text: 'Bảo mật, mục Dữ liệu thẻ: nút Quét ngay nay quét mọi ô văn bản của toàn bộ dữ liệu (trước đây chỉ 9 cột, không gồm ghi chú đặt phòng) và đọc hết mọi dòng. Nên bấm quét một lần sau khi cập nhật để tìm số thẻ đã lưu từ trước.', roles: [MG] },
+      { kind: 'Lưu ý', text: 'Số thẻ gõ tách thành từng nhóm 1 đến 3 số (ví dụ 41 11 11 11) không được che. Không ghi số thẻ, mã CVV của khách vào ghi chú.' },
+    ],
+  },
+  {
     id: '2026-12-26-124',
     date: '2026-12-26',
     title: 'Quỹ phòng cho đại lý: thêm cam kết sản lượng, chốt phòng không dùng sang công nợ',
