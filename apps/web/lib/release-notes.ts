@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-27-144',
+    date: '2026-12-27',
+    title: 'Tên cơ sở thay cho mã cơ sở ở các màn hình còn lại',
+    prs: '[144]',
+    items: [
+      { kind: 'Thay đổi', text: 'Những chỗ trước ghi mã cơ sở (ví dụ LE_GARDEN) nay ghi tên: Le Garden, Le Boutique, Le Lodge, Villa Jardin, Le Harmony. Áp dụng cho Kế toán (ô chọn cơ sở khi trả nhà cung cấp và khi nhập hoá đơn mua vào, danh sách hoá đơn mua vào, dự báo tiền, báo cáo tài chính lọc theo cơ sở), Công nợ, Kho và mua hàng, điểm bán nhà hàng, Spa, phiếu quà tặng, yêu cầu của khách, mẫu tin nhắn, mã giá, khấu hao tài sản.' },
+      { kind: 'Thay đổi', text: 'Tờ khai thuế GTGT và khoá sổ tháng: lời báo cơ sở chưa chạy kiểm toán đêm hết kỳ ghi tên cơ sở và ngày dạng ngày/tháng/năm, ví dụ "Le Garden chưa chạy Night Audit hết kỳ (đang ở ngày 26/12/2026)". Trước đây ghi mã cơ sở và ngày dạng 2026-12-26.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Sao kê công nợ của đối tác, cả trên màn hình và tệp Excel gửi đối tác: dòng hoá đơn ghi tên cơ sở trong ngoặc, ví dụ "(Le Garden)", thay cho mã.', roles: [AC, SA, MG] },
+      { kind: 'Thay đổi', text: 'Hệ thống, Tài khoản, cửa sổ Sửa: vai trò gán trực tiếp theo cách cũ ghi "tại Le Garden" thay cho "@LE_GARDEN".', roles: [MG] },
+      { kind: 'Lưu ý', text: 'Mã cơ sở vẫn hiện ở Hệ thống, mục Công ty, cơ sở, thuế (cột Mã) và trong Nhật ký hệ thống, vì ở đó mã là thứ cần xem. Diễn giải của các chứng từ đã ghi sổ giữ nguyên như lúc ghi.', roles: [MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-26-143',
     date: '2026-12-26',
     title: 'Rà nốt các màn hình còn lại: sự kiện, hợp đồng, quét tem, trang gửi khách',

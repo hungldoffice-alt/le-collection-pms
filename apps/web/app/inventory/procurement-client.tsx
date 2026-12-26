@@ -6,6 +6,7 @@ import { useState, useTransition } from 'react';
 import type { Property, PurchaseRequestRow, SoleSourceRow, Supplier } from '@/lib/api';
 import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
+import { propertyShort } from '@/components/pms/property';
 import { Alert } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { money } from '@/lib/format';
@@ -72,7 +73,7 @@ export function OverrideActions({ r }: { r: PurchaseRequestRow }) {
     ...over.map((p) => `${p.periodKind === 'MONTH' ? 'Ngân sách tháng' : 'Ngân sách quý'} từ ${fmtDate(p.periodStart)}: còn ${money(p.available)} đ`),
   ];
   const run = async (decision: 'APPROVE' | 'REJECT') => {
-    const ok = await ask({ action: 'pc.budget_override', subject: `${r.requestNo} · ${r.propertyId}`, details, confirmLabel: decision === 'APPROVE' ? 'Duyệt vượt ngân sách' : 'Từ chối yêu cầu', danger: decision === 'REJECT' });
+    const ok = await ask({ action: 'pc.budget_override', subject: `${r.requestNo} · ${propertyShort(r.propertyId)}`, details, confirmLabel: decision === 'APPROVE' ? 'Duyệt vượt ngân sách' : 'Từ chối yêu cầu', danger: decision === 'REJECT' });
     if (ok?.reason) go(() => budgetOverride(r.id, decision, ok.reason!));
   };
   return (

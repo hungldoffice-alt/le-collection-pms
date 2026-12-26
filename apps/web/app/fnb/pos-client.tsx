@@ -1,5 +1,6 @@
 'use client';
 import { GuardButton } from '@/components/pms/guard-button';
+import { propertyShort } from '@/components/pms/property';
 import { NumInput } from '@/components/ui/num-input';
 import { NeedApproval, useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
@@ -76,7 +77,7 @@ export function WalkInButton({ propertyId, outletId, inHouse, roomService, compa
           <label className="block text-xs text-muted-foreground">Khách
             <select className={input} value={reservationId} onChange={(e) => setReservationId(e.target.value)}>
               <option value="">Khách vãng lai</option>
-              {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}{g.noPost ? ' · thu ngay (No-Post)' : ''}</option>)}
+              {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{propertyShort(g.propertyId)} · {g.rooms.join(', ')} · {g.guestName}{g.noPost ? ' · thu ngay (No-Post)' : ''}</option>)}
             </select>
           </label>
           <Err msg={err} />
@@ -234,7 +235,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], t
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-xl font-semibold">{check.table ? `Bàn ${check.table.name}` : check.guestName ?? 'Không bàn'}</h2>
-          <p className="text-xs text-muted-foreground">{check.covers} khách{isOpen && <Seated at={check.openedAt} prefix=", ngồi " />}{check.inHouse ? `, ${check.inHouse.propertyId} phòng ${check.inHouse.rooms.join(', ')}` : ''}, {check.number}</p>
+          <p className="text-xs text-muted-foreground">{check.covers} khách{isOpen && <Seated at={check.openedAt} prefix=", ngồi " />}{check.inHouse ? `, ${propertyShort(check.inHouse.propertyId)} phòng ${check.inHouse.rooms.join(', ')}` : ''}, {check.number}</p>
         </div>
         <Badge variant={isOpen ? 'warning' : 'success'}>{isOpen ? 'Đang phục vụ' : check.status === 'VOID' ? 'Đã huỷ' : check.status === 'MERGED' ? 'Đã gộp bill' : check.settlement === 'ROOM' ? 'Đã ghi vào phòng' : folioOpen ? 'Chờ thu tiền' : 'Đã thu'}</Badge>
       </div>
@@ -294,7 +295,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], t
                 <label className="block text-xs text-muted-foreground">Khách nhận tiền vào phòng
                   <select className={input} value={roomRes} onChange={(e) => setRoomRes(e.target.value)}>
                     <option value="">Chọn khách đang ở</option>
-                    {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}{g.noPost ? ' · thu ngay (No-Post)' : ''}</option>)}
+                    {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{propertyShort(g.propertyId)} · {g.rooms.join(', ')} · {g.guestName}{g.noPost ? ' · thu ngay (No-Post)' : ''}</option>)}
                   </select>
                 </label>
                 <button disabled={pending || !roomRes} className={cn(primary, 'w-full')} onClick={async () => { const g = inHouse.find((x) => x.reservationId === roomRes); if (await ask({ action: 'pos.settle_room', subject: `Bill ${check.number} → phòng ${g?.rooms.join(', ') ?? ''}${g ? ` (${g.guestName})` : ''}` })) act(() => settleCheck(check.id, 'ROOM', roomRes)); }}>Ghi {vnd(check.totals.total)} ₫ vào phòng</button>

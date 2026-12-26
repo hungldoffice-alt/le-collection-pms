@@ -90,6 +90,10 @@ describe('Sổ kế toán TT99', () => {
 
   it('khoá sổ: kết chuyển doanh thu, chi phí sang 911 và lãi sang 4212; kỳ đã khoá thì CSDL chặn ghi; mở lại chỉ quản trị', async () => {
     await acc.post(`/api/accounting/periods/${M}/close`).expect(403);
+    // tháng chưa tới: lời từ chối nêu cơ sở bằng tên và ngày dd/mm/yyyy (trước là mã LE_GARDEN và ngày 2026-12-26)
+    const ahead = await chief.post('/api/accounting/periods/2099-12/close').expect(409);
+    expect(ahead.body.message).toMatch(/^Chưa chạy Night Audit hết tháng: .*Le Garden \(đang ở ngày \d{2}\/\d{2}\/\d{4}\)/);
+    expect(ahead.body.message).not.toMatch(/LE_[A-Z]+|\d{4}-\d{2}-\d{2}/);
     const c = await chief.post(`/api/accounting/periods/${M}/close`).expect(200);
     const kc = await chief.get(`/api/accounting/entries/${c.body.closingEntryId}`).expect(200);
     expect(kc.body.voucherType).toBe('KC');

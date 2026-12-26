@@ -7,7 +7,7 @@ import { FileSpreadsheet } from 'lucide-react';
 import type { ArAccount, ArFxRevaluation, ArInvoiceRow, ArReceiptRow, ArStatement, ArUnlinkedReceipt, CityLedgerQueue, Me, Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
-import { PropertyChips } from '@/components/pms/property';
+import { PropertyChips, propertyShort } from '@/components/pms/property';
 import { StatusBadge } from '@/components/pms/status';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -127,7 +127,7 @@ async function Invoices({ accounts, sp, canConvert }: { accounts: ArAccount[]; s
       {rows.length === 0 ? <EmptyState title="Không có hoá đơn công nợ nào" /> : (
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
-            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Số</th><th className="px-3 py-2 font-medium">Ngày</th><th className="px-3 py-2 font-medium">Hạn</th><th className="px-3 py-2 font-medium max-lg:min-w-[10rem]">Đối tác</th><th className="px-3 py-2 font-medium">Khách</th><th className="px-3 py-2 text-right font-medium">Số tiền</th><th className="px-3 py-2 text-right font-medium">Còn lại</th><th className="px-3 py-2 font-medium">Trạng thái</th></tr></thead>
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Số</th><th className="px-3 py-2 font-medium">Ngày</th><th className="px-3 py-2 font-medium">Hạn</th><th className="px-3 py-2 font-medium max-lg:min-w-[10rem]">Đối tác</th><th className="px-3 py-2 font-medium max-lg:min-w-[9rem]">Khách</th><th className="px-3 py-2 text-right font-medium">Số tiền</th><th className="px-3 py-2 text-right font-medium">Còn lại</th><th className="px-3 py-2 font-medium">Trạng thái</th></tr></thead>
             <tbody>
               {rows.map((i) => (
                 <tr key={i.id} className="border-t">
@@ -135,7 +135,7 @@ async function Invoices({ accounts, sp, canConvert }: { accounts: ArAccount[]; s
                   <td className="px-3 py-2 tabular-nums">{dmy(i.issueDate)}</td>
                   <td className={cn('px-3 py-2 tabular-nums', i.status === 'OPEN' && i.dueDate.slice(0, 10) < today_ && 'text-destructive')}>{dmy(i.dueDate)}</td>
                   <td className="px-3 py-2">{i.agent.name}</td>
-                  <td className="px-3 py-2">{i.reservationId ? <Link className="underline" href={`/reservations/${i.reservationId}`}>{i.guestName}</Link> : i.guestName}<div className="text-xs text-muted-foreground">{i.propertyId}</div></td>
+                  <td className="px-3 py-2">{i.reservationId ? <Link className="underline" href={`/reservations/${i.reservationId}`}>{i.guestName}</Link> : i.guestName}<div className="whitespace-nowrap text-xs text-muted-foreground">{propertyShort(i.propertyId)}</div></td>
                   <td className="px-3 py-2 text-right"><Money value={i.amount} />{i.currency !== 'VND' && <div className="whitespace-nowrap text-xs text-muted-foreground">{fx(i.foreignAmount, i.currency)} × {Number(i.invoicedFxRate).toLocaleString('vi-VN')}</div>}</td>
                   <td className="px-3 py-2 text-right"><Money value={i.open} />{i.currency !== 'VND' && i.status === 'OPEN' && <div className="whitespace-nowrap text-xs text-muted-foreground">còn {fx(i.foreignOpen, i.currency)}</div>}{i.allocations.length > 0 && <div className="text-xs text-muted-foreground">{i.allocations.map((a) => a.receipt.receiptNo).join(', ')}</div>}</td>
                   <td className="px-3 py-2"><StatusBadge status={i.status === 'OPEN' ? 'UNPAID' : i.status === 'VOID' ? 'CANCELLED' : 'PAID'} />{canConvert && i.status === 'OPEN' && i.currency === 'VND' && i.allocations.length === 0 && <div className="mt-1"><FxConvertButton id={i.id} invoiceNo={i.invoiceNo} amount={i.amount} /></div>}</td>

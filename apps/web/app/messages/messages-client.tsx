@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { StatusBadge } from '@/components/pms/status';
+import { propertyShort } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { handleSurvey, retryMessage, runNow, saveTemplate } from './actions';
 import { CHANNEL_LABEL, KIND_LABEL, TEMPLATE_VARS, type MsgChannel, type OutboxItem, type SurveyRow, type Template } from './types';
@@ -142,7 +143,7 @@ export function TemplateEditor({ t }: { t: Template }) {
             {KIND_LABEL[t.kind]} · {CHANNEL_LABEL[t.channel]} · {t.language.toUpperCase()}
           </p>
           <p className="truncate text-xs text-muted-foreground">
-            {t.propertyId === '*' ? 'Dùng chung toàn chuỗi' : `Riêng ${t.propertyId}`}
+            {t.propertyId === '*' ? 'Dùng chung toàn chuỗi' : `Riêng ${propertyShort(t.propertyId)}`}
             {!isEmail && ` · mã mẫu: ${t.providerTemplate || 'chưa nhập'}`}
             {isEmail && t.subject && ` · ${t.subject}`}
           </p>

@@ -1,5 +1,6 @@
 'use client';
 import { GuardButton } from '@/components/pms/guard-button';
+import { propertyShort } from '@/components/pms/property';
 import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { VOUCHER_KIND_LABEL, VOUCHER_KINDS } from '@lc/shared';
@@ -94,10 +95,10 @@ export function LookupBox({ propertyId }: { propertyId: string }) {
           <div className="flex justify-between"><span>Trạng thái</span><span>{STATUS_VI[v.status]}</span></div>
           <div className="flex justify-between"><span>Còn lại</span><span className="font-semibold tabular-nums">{money(v.balance)} / {money(v.faceValue)} ₫</span></div>
           <div className="flex justify-between"><span>Hạn dùng</span><span>{dmy(v.expiresOn)}</span></div>
-          <div className="flex justify-between"><span>Bán tại</span><span>{v.propertyId}</span></div>
+          <div className="flex justify-between"><span>Bán tại</span><span>{propertyShort(v.propertyId)}</span></div>
           {v.redemptions.length > 0 && (
             <ul className="mt-2 space-y-0.5 border-t border-border pt-2 text-xs text-muted-foreground">
-              {v.redemptions.map((r) => <li key={r.id} className="flex justify-between gap-2"><span>{dmy(r.businessDate)} · {r.propertyId} · {r.folio}</span><span className="tabular-nums">{Number(r.amount) < 0 ? '+' : '−'}{money(String(r.amount).replace('-', ''))}</span></li>)}
+              {v.redemptions.map((r) => <li key={r.id} className="flex justify-between gap-2"><span>{dmy(r.businessDate)} · {propertyShort(r.propertyId)} · {r.folio}</span><span className="tabular-nums">{Number(r.amount) < 0 ? '+' : '−'}{money(String(r.amount).replace('-', ''))}</span></li>)}
             </ul>
           )}
         </div>

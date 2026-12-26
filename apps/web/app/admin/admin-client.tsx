@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { useConfirm } from '@/components/pms/confirm';
+import { propertyShort } from '@/components/pms/property';
 import { createPosition, createUser, linkEmployee, loadTemplates, lockUser, setPositions, unlockUser, updatePosition, updateUser, userAccess } from './actions';
 import { ROLE_ORDER, ROLE_VI } from './labels';
 
@@ -139,7 +140,7 @@ export function UserDialog({ user, grant, self = false, employees = [] }: { user
           {editable && <section className="space-y-1">
             <div className="font-medium">Chức danh</div>
             <PositionRows rows={rows} setRows={setRows} grant={grant} />
-            {user.roles.length > 0 && <p className="text-xs text-muted-foreground">Vai trò gán trực tiếp (cách cũ): {user.roles.map((r) => `${ROLE_VI[r.role] ?? r.role}${r.propertyId ? ` @${r.propertyId}` : ''}`).join(', ')}</p>}
+            {user.roles.length > 0 && <p className="text-xs text-muted-foreground">Vai trò gán trực tiếp (cách cũ): {user.roles.map((r) => `${ROLE_VI[r.role] ?? r.role}${r.propertyId ? ` tại ${propertyShort(r.propertyId, grant.props)}` : ''}`).join(', ')}</p>}
             <button className={ui.primary} disabled={pending} onClick={() => go(() => setPositions(user.id, valid), () => setMsg('Đã lưu chức danh.'))}>Lưu chức danh</button>
           </section>}
           {editable && <EmployeeLink user={user} employees={employees} props={props} empId={empId} setEmpId={setEmpId} pending={pending} save={(id, label) => go(() => linkEmployee(user.id, id, label), () => setMsg(id ? `Đã gắn với nhân viên ${label}.` : 'Đã bỏ gắn nhân viên.'))} />}

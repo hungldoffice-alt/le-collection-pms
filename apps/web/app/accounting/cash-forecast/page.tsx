@@ -8,6 +8,7 @@ import { money } from '@/lib/format';
 import { api, ApiError } from '@/lib/server-api';
 import { ReserveInput } from './reserve-client';
 import { NoAccess } from '@/components/pms/no-access';
+import { propertyShort } from '@/components/pms/property';
 
 type Row = { week: number; from: string; to: string; opening: string; inflow: string; outflow: string; closing: string; byKind: Record<string, string> };
 type Breach = { week: number; from: string; closing: string; reserve: string; shortfall: string };
@@ -62,7 +63,7 @@ export default async function CashForecastPage() {
         <h2 className="font-medium">Theo pháp nhân</h2>
         {f.entities.map((e) => (
           <div key={e.organizationId ?? 'MAIN'} className="space-y-1 rounded-lg border border-border p-3">
-            <div className="flex flex-wrap items-baseline gap-2 text-sm"><span className="font-medium">{e.name}</span><span className="text-xs text-muted-foreground">{e.properties.join(', ')} · tối thiểu {e.reserve ? money(e.reserve) : 'chưa đặt'}</span></div>
+            <div className="flex flex-wrap items-baseline gap-2 text-sm"><span className="font-medium">{e.name}</span><span className="text-xs text-muted-foreground">{e.properties.map((id) => propertyShort(id)).join(', ')} · tối thiểu {e.reserve ? money(e.reserve) : 'chưa đặt'}</span></div>
             <WeeksTable rows={e.rows} reserve={e.reserve} />
           </div>
         ))}
@@ -84,7 +85,7 @@ export default async function CashForecastPage() {
         <summary className="cursor-pointer text-muted-foreground">Chi tiết {f.items.length} khoản dự kiến</summary>
         <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label="Chi tiết khoản dự kiến">
         <table className="w-full min-w-[32rem] text-xs">
-          <tbody>{f.items.map((i, n) => <tr key={n} className="border-t border-border"><td className="py-1 tabular-nums">{fmtDate(i.date)}{i.overdue && <span className="text-destructive"> quá hạn</span>}</td><td>{i.propertyId}</td><td>{KIND[i.kind] ?? i.kind}</td><td>{i.label}</td><td className={`text-right tabular-nums ${i.amount.startsWith('-') ? 'text-destructive' : ''}`}>{money(i.amount)}</td></tr>)}</tbody>
+          <tbody>{f.items.map((i, n) => <tr key={n} className="border-t border-border"><td className="py-1 tabular-nums">{fmtDate(i.date)}{i.overdue && <span className="text-destructive"> quá hạn</span>}</td><td className="whitespace-nowrap">{propertyShort(i.propertyId)}</td><td>{KIND[i.kind] ?? i.kind}</td><td>{i.label}</td><td className={`text-right tabular-nums ${i.amount.startsWith('-') ? 'text-destructive' : ''}`}>{money(i.amount)}</td></tr>)}</tbody>
         </table>
         </div>
       </details>

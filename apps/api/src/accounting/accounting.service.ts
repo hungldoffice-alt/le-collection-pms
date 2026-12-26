@@ -2,7 +2,7 @@ import { assertNoBankSuspense } from '../finance/bank-recon.service';
 import { generateBrandFeeStatementsTx } from './brand-fees';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { NormalSide, PeriodStatus, Prisma, Role, VoucherType } from '@lc/db';
-import { fromDbDate, toDbDate } from '@lc/shared';
+import { fmtDate, fromDbDate, toDbDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { assertMakerChecker } from '../common/maker-checker';
@@ -227,8 +227,8 @@ export class AccountingService {
     this.assertScope(u, null);
     const end = monthEnd(month);
     const start = `${month}-01`;
-    const lagging = await this.prisma.property.findMany({ where: { businessDate: { lte: toDbDate(end) } }, select: { id: true, businessDate: true } });
-    if (lagging.length) throw new ConflictException(`Chưa chạy Night Audit hết tháng: ${lagging.map((p) => `${p.id} (đang ở ${fromDbDate(p.businessDate)})`).join(', ')}`);
+    const lagging = await this.prisma.property.findMany({ where: { businessDate: { lte: toDbDate(end) } }, select: { id: true, name: true, shortName: true, businessDate: true } });
+    if (lagging.length) throw new ConflictException(`Chưa chạy Night Audit hết tháng: ${lagging.map((p) => `${p.shortName || p.name} (đang ở ngày ${fmtDate(fromDbDate(p.businessDate))})`).join(', ')}`);
     const earlier = (await this.periods()).filter((p) => p.month < month && p.status === PeriodStatus.OPEN && p.entries > 0);
     if (earlier.length) throw new ConflictException(`Khoá các tháng trước trước: ${earlier.map((p) => p.month).join(', ')}`);
     // Phase 61: không khoá sổ khi còn khoản ngân hàng treo chưa đối soát

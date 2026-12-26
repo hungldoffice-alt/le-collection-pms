@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { DateInput } from '@/components/pms/date-input';
 import { GuardButton } from '@/components/pms/guard-button';
+import { propertyShort } from '@/components/pms/property';
 import { vnd, type Property, type Supplier, type SupplierPayables } from '@/lib/api';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -196,7 +197,7 @@ export function SettlementForm({ suppliers, props, chainWide, defaultProperty }:
           <label>Cơ sở
             <select className={ui.input} value={f.propertyId} onChange={(e) => { setPicked([]); setF({ ...f, propertyId: e.target.value }); }}>
               {chainWide && <option value="">Văn phòng công ty (mọi cơ sở)</option>}
-              {props.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}
+              {props.map((p) => <option key={p.id} value={p.id}>{propertyShort(p.id, props)}</option>)}
             </select>
           </label>
         </div>
@@ -226,7 +227,7 @@ export function SettlementForm({ suppliers, props, chainWide, defaultProperty }:
                 {data.payments.length === 0 && (
                   <span className="mt-1 block">
                     {f.propertyId
-                      ? `Ở ${f.propertyId} không có phiếu chi nào của khoản đó: chứng từ ghi ở cơ sở khác hoặc văn phòng công ty, kế toán nơi đó mới ghi nhận được.`
+                      ? `Ở ${propertyShort(f.propertyId, props)} không có phiếu chi nào của khoản đó: chứng từ ghi ở cơ sở khác hoặc văn phòng công ty, kế toán nơi đó mới ghi nhận được.`
                       : 'Khoản đó không phải phiếu chi hay báo nợ nên chưa có chứng từ đứng tên.'}
                   </span>
                 )}
@@ -239,7 +240,7 @@ export function SettlementForm({ suppliers, props, chainWide, defaultProperty }:
             )}
 
             {invoices.length === 0 ? (
-              <p className={ui.empty}>Không có hoá đơn chưa trả{f.propertyId ? ` ở ${f.propertyId}` : ''}. Trả trước thì gõ số tiền bên dưới.</p>
+              <p className={ui.empty}>Không có hoá đơn chưa trả{f.propertyId ? ` ở ${propertyShort(f.propertyId, props)}` : ''}. Trả trước thì gõ số tiền bên dưới.</p>
             ) : (
               <fieldset className="space-y-1">
                 <legend className="flex w-full items-center justify-between gap-2 text-xs">
@@ -258,7 +259,7 @@ export function SettlementForm({ suppliers, props, chainWide, defaultProperty }:
                           </span>
                           <span className="block text-xs text-muted-foreground">
                             <span className={cn(overdue(i) && !i.blocked && 'font-medium text-destructive')}>Hạn {fmtDate(i.dueDate)}{overdue(i) ? ', quá hạn' : ''}</span>
-                            {!f.propertyId && ` · ${i.propertyId}`} · {i.description}
+                            {!f.propertyId && ` · ${propertyShort(i.propertyId, props)}`} · {i.description}
                           </span>
                           {i.needsNonCash && !i.blocked && <span className="block text-xs text-warning">Từ {money(data.threshold)}: chuyển khoản cần số chứng từ, trả tiền mặt mất khấu trừ thuế</span>}
                           {BigInt(i.retention) > 0n && <span className="block text-xs text-muted-foreground">Tổng hoá đơn {money(i.total)}, giữ lại bảo hành {money(i.retention)} chưa đến hạn trả</span>}

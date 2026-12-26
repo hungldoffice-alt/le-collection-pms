@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { cancelPurchaseInvoice, createPurchaseInvoice, createSupplier, updateSupplier } from './actions';
 import { ui } from '@/lib/ui';
 import { useConfirm } from '@/components/pms/confirm';
+import { propertyShort } from '@/components/pms/property';
 
 const input = ui.input;
 const primary = ui.primary;
@@ -56,7 +57,7 @@ export function PurchaseInvoiceForm({ suppliers, accounts, props, defaultPropert
       <div className="grid grid-cols-2 gap-2 text-xs">
         <label>Ghi Nợ TK<select className={input} value={f.expenseAccount} onChange={set('expenseAccount')}>{expense.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select></label>
         <label>Bộ phận (USALI)<select className={input} value={f.usaliDept} onChange={set('usaliDept')}>{DEPTS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label>Cơ sở<select className={input} value={f.propertyId} onChange={set('propertyId')}>{props.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}</select></label>
+        <label>Cơ sở<select className={input} value={f.propertyId} onChange={set('propertyId')}>{props.map((p) => <option key={p.id} value={p.id}>{propertyShort(p.id, props)}</option>)}</select></label>
         <label>Thuế suất<select className={input} value={f.vatRateBp} onChange={set('vatRateBp')}><option value="1000">10%</option><option value="800">8%</option><option value="500">5%</option><option value="0">0%</option><option value="">Không chịu thuế</option></select></label>
         <label>Tiền hàng (chưa thuế)<input className={input} inputMode="numeric" value={f.net} onChange={set('net')} /></label>
         <label>Tiền thuế trên HĐ<input className={input} inputMode="numeric" placeholder={calc ? String(calc) : ''} value={f.vat} onChange={set('vat')} disabled={f.vatRateBp === ''} /></label>

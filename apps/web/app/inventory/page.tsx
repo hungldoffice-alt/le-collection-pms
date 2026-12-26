@@ -7,6 +7,7 @@ import { hasPermAt } from '@/lib/perm';
 import { api } from '@/lib/server-api';
 import { ActionBar, EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { StatusBadge } from '@/components/pms/status';
+import { propertyShort } from '@/components/pms/property';
 import { Badge } from '@/components/ui/badge';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -124,7 +125,7 @@ export default async function InventoryPage(props0: { searchParams: Promise<SP> 
             <div className="flex items-center justify-between"><h2 className="font-semibold">Kho</h2>{canBuy && <WarehouseDialog props={scopeProps.filter((p) => has(['ACCOUNTANT', 'MANAGER'], p.id))} />}</div>
             <Table>
               <TableHeader><TableRow><TableHead>Mã kho</TableHead><TableHead className="max-lg:min-w-[9rem]">Tên</TableHead><TableHead>Cơ sở</TableHead><TableHead className="max-lg:min-w-[8rem]">Bộ phận</TableHead></TableRow></TableHeader>
-              <TableBody>{warehouses.map((w) => <TableRow key={w.id}><TableCell className="font-mono text-xs">{w.code}</TableCell><TableCell>{w.name}</TableCell><TableCell>{w.propertyId}</TableCell><TableCell>{deptVi(w.usaliDept)}</TableCell></TableRow>)}</TableBody>
+              <TableBody>{warehouses.map((w) => <TableRow key={w.id}><TableCell className="font-mono text-xs">{w.code}</TableCell><TableCell>{w.name}</TableCell><TableCell className="whitespace-nowrap">{propertyShort(w.propertyId, props)}</TableCell><TableCell>{deptVi(w.usaliDept)}</TableCell></TableRow>)}</TableBody>
             </Table>
           </section>
         </div>
@@ -239,7 +240,7 @@ async function RequestsTab({ pq, me, has, canBuy, props, items, itemName, wareho
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs">{r.requestNo}</span>
                 <StatusBadge status={r.status} />
-                <span className="text-muted-foreground">{r.propertyId} · {deptVi(r.department)} · {r.requestedBy} · {dmy(r.createdAt)}{r.neededBy ? ` · cần trước ${dmy(r.neededBy)}` : ''}</span>
+                <span className="text-muted-foreground">{propertyShort(r.propertyId, props)} · {deptVi(r.department)} · {r.requestedBy} · {dmy(r.createdAt)}{r.neededBy ? ` · cần trước ${dmy(r.neededBy)}` : ''}</span>
                 {r.estTotal && r.estTotal !== '0' && <span className="tabular-nums">ước tính <Money value={r.estTotal} /> đ</span>}
                 {r.orders.map((o) => <Badge key={o.id} variant="outline">{o.orderNo}</Badge>)}
                 {r.capexProjectId && <Badge variant="info">Dự án {capexName.get(r.capexProjectId) ?? 'cải tạo'}</Badge>}
@@ -395,7 +396,7 @@ async function VendorsTab({ pid, me, props, suppliers }: { pid: string; me: Me; 
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              {card.days} ngày gần nhất{pid ? ` tại ${pid}` : ', toàn chuỗi'}. Điểm = đúng hẹn {card.weights.onTime}%, không trả hàng lỗi {card.weights.quality}%, hoá đơn khớp đơn mua {card.weights.price}%; cần ít nhất {card.minReceipts} lần nhận hàng. Dưới {card.threshold} điểm là cần xem lại.
+              {card.days} ngày gần nhất{pid ? ` tại ${propertyShort(pid, props)}` : ', toàn chuỗi'}. Điểm = đúng hẹn {card.weights.onTime}%, không trả hàng lỗi {card.weights.quality}%, hoá đơn khớp đơn mua {card.weights.price}%; cần ít nhất {card.minReceipts} lần nhận hàng. Dưới {card.threshold} điểm là cần xem lại.
               {' '}Đơn từ {Number(card.rfq.threshold).toLocaleString('vi-VN')} đ cần {card.rfq.minQuotes} báo giá (cộng các đơn cùng nhà cung cấp trong {card.rfq.splitWindowDays} ngày).
             </p>
             {card.rows.length === 0 ? (
@@ -432,7 +433,7 @@ async function VendorsTab({ pid, me, props, suppliers }: { pid: string; me: Me; 
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{x.supplier.name}</span>
                   <Badge variant={x.status === 'APPROVED' ? 'success' : x.status === 'REJECTED' ? 'destructive' : x.status === 'PENDING' ? 'warning' : 'outline'}>{soleSourceLabel(x.status)}</Badge>
-                  <span className="text-muted-foreground">{x.propertyId} · trần <Money value={x.maxAmount} /> đ · {x.requestedBy} · {dmy(x.requestedAt)}</span>
+                  <span className="text-muted-foreground">{propertyShort(x.propertyId, props)} · trần <Money value={x.maxAmount} /> đ · {x.requestedBy} · {dmy(x.requestedAt)}</span>
                   {x.orders.map((o) => <Badge key={o.id} variant="outline">{o.orderNo}</Badge>)}
                 </div>
                 <p>{x.reason}</p>

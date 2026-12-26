@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, MoreHorizontal, Plus } from 'lucide-react';
 import { DateInput } from '@/components/pms/date-input';
 import { ActionBar, EmptyState, PageHeader } from '@/components/pms/layout';
+import { propertyShort } from '@/components/pms/property';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -286,7 +287,7 @@ function BookingForm({ propertyId, date, preset, services, therapists, inHouse, 
         <label className={label}>Khách đang ở
           <select className={input} value={reservationId} onChange={(e) => setReservationId(e.target.value)}>
             <option value="">{inHouse.length ? 'Chọn khách' : 'Không có khách đang ở'}</option>
-            {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>Phòng {g.rooms.join(', ')}, {g.guestName} ({g.propertyId})</option>)}
+            {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>Phòng {g.rooms.join(', ')}, {g.guestName} ({propertyShort(g.propertyId)})</option>)}
           </select>
         </label>
       ) : (
@@ -356,7 +357,7 @@ function AppointmentRow({ a, next }: { a: SpaAppointment; next: boolean }) {
         <div className="flex items-center justify-between gap-2 font-semibold tabular-nums"><span className="whitespace-nowrap">{a.start}–{a.end}</span><Badge variant={STATUS_BADGE[a.status]} className="sm:hidden">{STATUS[a.status]}</Badge></div>
         <div className="min-w-0 font-semibold">
           {a.guestName}
-          {(a.inHouse || a.pairId || a.requested) && <span className="block text-xs font-normal text-muted-foreground">{[a.inHouse && `${a.inHouse.propertyId} phòng ${a.inHouse.rooms.join(', ')}`, a.pairId && 'liệu trình đôi', a.requested && 'khách yêu cầu đích danh'].filter(Boolean).join(', ')}</span>}
+          {(a.inHouse || a.pairId || a.requested) && <span className="block text-xs font-normal text-muted-foreground">{[a.inHouse && `${propertyShort(a.inHouse.propertyId)} phòng ${a.inHouse.rooms.join(', ')}`, a.pairId && 'liệu trình đôi', a.requested && 'khách yêu cầu đích danh'].filter(Boolean).join(', ')}</span>}
         </div>
         <div className="min-w-0 text-sm text-muted-foreground">
           <span className="block">{a.service.name}{/\d\s*(phút|')/.test(a.service.name) ? '' : `, ${mins(a.end) - mins(a.start)} phút`}</span>

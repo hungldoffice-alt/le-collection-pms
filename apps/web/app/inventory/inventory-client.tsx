@@ -8,6 +8,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { Property, PurchaseOrderRow, PurchaseRequestRow, SoleSourceRow, StockBalanceRow, StockDocType, StockItem, Supplier, Warehouse } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
 import { useConfirm } from '@/components/pms/confirm';
+import { propertyShort } from '@/components/pms/property';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
@@ -131,7 +132,7 @@ export function DocDialog({ type, warehouses, items, suppliers, balances, defaul
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           <label className="space-y-1">{type === 'TRANSFER' ? 'Kho xuất' : 'Kho'}<select className={ui.input} value={f.warehouseId} onChange={set('warehouseId')}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></label>
           {type === 'TRANSFER' ? (
-            <label className="space-y-1">Kho nhận<select className={ui.input} value={f.toWarehouseId} onChange={set('toWarehouseId')}><option value="">Chọn kho nhận</option>{warehouses.filter((w) => w.id !== f.warehouseId).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}{w.propertyId !== wh?.propertyId ? ` (${w.propertyId})` : ''}</option>)}</select></label>
+            <label className="space-y-1">Kho nhận<select className={ui.input} value={f.toWarehouseId} onChange={set('toWarehouseId')}><option value="">Chọn kho nhận</option>{warehouses.filter((w) => w.id !== f.warehouseId).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}{w.propertyId !== wh?.propertyId ? ` (${propertyShort(w.propertyId)})` : ''}</option>)}</select></label>
           ) : (
             <label className="space-y-1">Ngày phiếu<DateInput className={ui.input} value={f.docDate} onChange={set('docDate')} /><span className="text-xs text-muted-foreground">Để trống = ngày kinh doanh</span></label>
           )}

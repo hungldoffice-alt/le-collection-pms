@@ -4,6 +4,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { Money } from '@/components/pms/layout';
+import { propertyShort } from '@/components/pms/property';
 import { AR_FX_CURRENCIES, currencyDp, vndAt } from '@lc/shared';
 import { dmy, money } from '@/lib/format';
 import { ui } from '@/lib/ui';
@@ -272,7 +273,7 @@ export function AdoptReceiptList({ rows }: { rows: Unlinked[] }) {
           <li key={x.glEntryId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm">
             <span className="min-w-0">
               <span className="font-medium"><span className="tabular-nums">{x.voucherNo}</span> · {x.agent}</span>
-              <span className="block text-xs text-muted-foreground">{dmy(x.date)} · {x.method === 'CASH' ? 'Tiền mặt' : 'Ngân hàng'}{x.propertyId ? ` · ${x.propertyId}` : ''}{x.createdBy ? ` · ${x.createdBy} ghi` : ''}{x.description ? ` · ${x.description}` : ''}</span>
+              <span className="block text-xs text-muted-foreground">{dmy(x.date)} · {x.method === 'CASH' ? 'Tiền mặt' : 'Ngân hàng'}{x.propertyId ? ` · ${propertyShort(x.propertyId)}` : ''}{x.createdBy ? ` · ${x.createdBy} ghi` : ''}{x.description ? ` · ${x.description}` : ''}</span>
             </span>
             <span className="ml-auto flex items-center gap-3"><Money value={x.amount} /><button type="button" className={ui.small} disabled={pending} onClick={() => adopt(x)}>Nhận thành phiếu thu</button></span>
           </li>

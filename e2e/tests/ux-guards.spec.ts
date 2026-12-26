@@ -458,3 +458,34 @@ test.describe('Màn hình rà nốt khi đã có dữ liệu mẫu (26/12)', () 
     }
   });
 });
+
+/**
+ * 27/12: chỗ nào trước ghi mã cơ sở (LE_GARDEN) nay ghi tên ngắn (Le Garden) qua `propertyShort`; ba câu do máy chủ viết
+ * (cảnh báo tờ khai thuế, từ chối khoá sổ tháng, dòng sao kê công nợ) cũng ghi tên. Mã chỉ còn ở Hệ thống → Công ty, cơ sở.
+ */
+test.describe('Tên cơ sở thay cho mã cơ sở (27/12)', () => {
+  const CODE = /\bLE_(BOUTIQUE|GARDEN|HARMONY|JARDIN|LODGE)\b/;
+  const SHORT: Record<string, string> = { LE_BOUTIQUE: 'Le Boutique', LE_GARDEN: 'Le Garden', LE_HARMONY: 'Le Harmony', LE_JARDIN: 'Villa Jardin', LE_LODGE: 'Le Lodge' };
+  const name = SHORT[P] ?? P;
+
+  test('Kế toán: cảnh báo tờ khai thuế, dòng lọc báo cáo tài chính, ô chọn cơ sở khi trả nhà cung cấp, dự báo tiền', async ({ page }) => {
+    // Kỳ chưa tới nên cơ sở nào cũng chưa chạy kiểm toán đêm hết kỳ: câu do máy chủ viết, trước là "LE_LODGE … (đang ở 2026-12-27)"
+    await page.goto('/accounting?tab=vat&period=2099-12', { waitUntil: 'networkidle' });
+    const blockers = page.locator('main p', { hasText: 'Chưa chốt được:' });
+    await expect.soft(blockers.filter({ hasText: new RegExp(`^Chưa chốt được: ${name} chưa chạy Night Audit hết kỳ \\(đang ở ngày \\d{2}/\\d{2}/\\d{4}\\)$`) })).toHaveCount(1);
+    for (const t of await blockers.allTextContents()) expect.soft(t).not.toMatch(CODE);
+
+    await page.goto(`/accounting?tab=fs&property=${P}`, { waitUntil: 'networkidle' });
+    await expect.soft(page.getByText(`Đang lọc theo cơ sở ${name}: báo cáo quản trị nội bộ`)).toBeVisible();
+
+    // Thẻ Công nợ: ô chọn cơ sở của phần trả nhà cung cấp liệt kê tên, không liệt kê mã
+    await page.goto('/accounting?tab=partners', { waitUntil: 'networkidle' });
+    const options = await page.locator('main select', { has: page.locator('option', { hasText: 'Văn phòng công ty (mọi cơ sở)' }) }).first().locator('option').allTextContents();
+    expect.soft(options).toContain(name);
+    for (const t of options) expect.soft(t).not.toMatch(CODE);
+
+    // Dự báo tiền: dòng pháp nhân kể tên các cơ sở, cột cơ sở của từng khoản cũng là tên
+    await page.goto('/accounting/cash-forecast', { waitUntil: 'networkidle' });
+    await expect.soft(page.locator('main')).not.toContainText(CODE);
+  });
+});
