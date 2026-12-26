@@ -1,6 +1,7 @@
 'use client';
 import { MonthInput } from '@/components/pms/month-input';
 import { GuardButton } from '@/components/pms/guard-button';
+import { propertyShort } from '@/components/pms/property';
 import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -180,7 +181,7 @@ export function RunDepreciationButton({ period, propertyId, total }: { period: s
   const { go, pending, note, setMsg } = useAct();
   return (
     <div className="space-y-2">
-      <GuardButton className={ui.primary} disabled={pending} missing={[total === '0' && 'tổng tiền hợp lệ']} onClick={() => go(() => runDepreciation(period, propertyId), (d) => setMsg(d.runs.filter((r) => r.voucherNo).map((r) => `${r.propertyId}: ${r.voucherNo} (${r.assets} tài sản, ${money(r.total)} đ)`).join('; ') || 'Không có gì để ghi'))}>
+      <GuardButton className={ui.primary} disabled={pending} missing={[total === '0' && 'tổng tiền hợp lệ']} onClick={() => go(() => runDepreciation(period, propertyId), (d) => setMsg(d.runs.filter((r) => r.voucherNo).map((r) => `${propertyShort(r.propertyId)}: ${r.voucherNo} (${r.assets} tài sản, ${money(r.total)} đ)`).join('; ') || 'Không có gì để ghi'))}>
         Ghi khấu hao tháng {period.slice(5)}/{period.slice(0, 4)}
       </GuardButton>
       {note}

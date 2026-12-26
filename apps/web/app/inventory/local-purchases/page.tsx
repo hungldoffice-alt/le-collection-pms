@@ -6,6 +6,7 @@ import { fmtDate } from '@lc/shared';
 import type { Me, Property, StockItem, Warehouse } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
+import { propertyShort } from '@/components/pms/property';
 import { ExportButtons } from '@/components/pms/export-buttons';
 import { Alert } from '@/components/ui/alert';
 import { hasPermAt } from '@/lib/perm';
@@ -99,7 +100,7 @@ export default async function LocalPurchasesPage(
                 <ExportButtons href={`/inventory/local-purchases/export?month=${month}&org=${tndn.org}`} csv />
                 <PrintPreviewButton className={ui.ghost} doc={{ title: 'Bảng kê mua hàng không hoá đơn', href: `/inventory/local-purchases/print?month=${month}&org=${tndn.org}` }}>In bảng kê</PrintPreviewButton>
               </div>
-              {tndn.partial && <p className="text-sm text-warning">Bảng kê chỉ gồm các cơ sở anh/chị có quyền: {tndn.properties.join(', ')}.</p>}
+              {tndn.partial && <p className="text-sm text-warning">Bảng kê chỉ gồm các cơ sở anh/chị có quyền: {tndn.properties.map((id) => propertyShort(id)).join(', ')}.</p>}
               <p className="text-sm">Tổng <span className="font-semibold tabular-nums">{vnd(tndn.total)} đ</span> · được trừ <span className="tabular-nums">{vnd(tndn.deductible)} đ</span>{tndn.nonDeductible !== '0' && <> · không được trừ <span className="tabular-nums text-warning">{vnd(tndn.nonDeductible)} đ</span></>} · {tndn.lines.length} dòng</p>
             </>
           )}

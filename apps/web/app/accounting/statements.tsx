@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { ui } from '@/lib/ui';
 import { VatActions } from './statements-client';
 import { ExportButtons } from '@/components/pms/export-buttons';
+import { propertyShort } from '@/components/pms/property';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
 /** Số âm trình bày trong ngoặc đơn theo thông lệ báo cáo tài chính */
@@ -18,7 +19,7 @@ export async function Statements({ from, to, pid, view, link }: { from: string; 
   const sub = (
     <div className="flex items-center gap-2 text-sm">
       {[['b01', 'B01-DN Tình hình tài chính'], ['b02', 'B02-DN Kết quả kinh doanh']].map(([k, l]) => <Link key={k} href={link({ view: k })} className={cn('rounded-full border px-3 py-1 text-xs', view === k ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{l}</Link>)}
-      {pid && <span className="text-xs text-warning">Đang lọc theo cơ sở {pid}: báo cáo quản trị nội bộ, không phải báo cáo pháp lý.</span>}
+      {pid && <span className="text-xs text-warning">Đang lọc theo cơ sở {propertyShort(pid)}: báo cáo quản trị nội bộ, không phải báo cáo pháp lý.</span>}
     </div>
   );
   if (view === 'b02') {

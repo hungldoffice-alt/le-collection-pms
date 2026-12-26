@@ -43,6 +43,8 @@ Bảng màu đầy đủ: `lagoon-50…900` (700 = Teal), `sand-50…500` (200 =
 
 Dùng qua `propertyStyle(id)` (`dot`, `border`, `soft`, `text`), `<PropertyTag>`, `<PropertyChips>`. Ô "có khách" trên lịch phòng tô màu cơ sở.
 
+**Không in mã cơ sở (`LE_GARDEN`) cho người dùng.** Trong câu, ô bảng, lựa chọn của ô chọn, hộp xác nhận, lời báo: gọi `propertyShort(id, props?)` để ra tên ngắn (Le Garden); có sẵn danh sách cơ sở của trang thì truyền vào để lấy tên ngắn đã khai ở Hệ thống. Câu do máy chủ viết mà người dùng đọc được cũng ghi `shortName || name`. Mã chỉ hiện ở nơi mã là thứ cần xem: Hệ thống → Công ty, cơ sở, thuế (cột Mã) và Nhật ký hệ thống.
+
 ### Màu trạng thái phòng
 
 `room-clean`, `room-dirty`, `room-inspected`, `room-occupied`, `room-ooo`, `room-oos`. Dùng `<RoomStatusBadge>`. **Luôn có chữ đi kèm màu**, không để người dùng đoán bằng màu.

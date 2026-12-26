@@ -2,7 +2,7 @@ import { hasRooms, PROMO_REDEMPTION_RULE_LABEL, type PromoRedemptionRule } from 
 import type { Availability, ExchangeRateRow, Me, Property, RatePlan, RatePromotion, SpecialService } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
-import { PropertyChips } from '@/components/pms/property';
+import { PropertyChips, propertyShort } from '@/components/pms/property';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -119,7 +119,7 @@ async function Promos({ pid, canEdit, others }: { pid: string; canEdit: boolean;
                   <td className="tabular-nums">{x.priority}</td>
                   <td className="text-xs">{x.stayFrom || x.stayTo ? `${x.stayFrom ? dmy(x.stayFrom.slice(0, 10)) : '…'} – ${x.stayTo ? dmy(x.stayTo.slice(0, 10)) : '…'}` : 'Mọi ngày'}{x.minNights > 1 ? ` · từ ${x.minNights} đêm` : ''}
                     {(x.validFrom || x.validTo) && <div className="text-muted-foreground">Nhập mã: {x.validFrom ? dmy(vnDay(x.validFrom)) : '…'} – {x.validTo ? dmy(vnDay(x.validTo)) : '…'}</div>}
-                    {x.propertyId !== pid && <div className="text-muted-foreground">Mã của {x.propertyId}</div>}
+                    {x.propertyId !== pid && <div className="text-muted-foreground">Mã của {propertyShort(x.propertyId)}</div>}
                     {(x.applicablePropertyIds ?? []).length > 0 && <div className="text-muted-foreground">Áp thêm: {x.applicablePropertyIds!.join(', ')}</div>}</td>
                   <td className="p-3 text-right">{canEdit && x.propertyId === pid ? <PromotionToggle id={x.id} active={x.isActive} /> : !x.isActive && <span className="text-xs">Đã lưu trữ</span>}</td>
                 </tr>

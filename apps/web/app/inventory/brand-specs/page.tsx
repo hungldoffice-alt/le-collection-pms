@@ -4,6 +4,7 @@ import type { Me } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { hasPermAt } from '@/lib/perm';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
+import { propertyShort } from '@/components/pms/property';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { LinkTabs } from '@/components/ui/link-tabs';
@@ -129,7 +130,7 @@ export default async function BrandSpecsPage(props: { searchParams: Promise<{ ta
                   <tbody>
                     {comp.offSpecLines.map((l) => (
                       <tr key={l.id} className="border-t border-border">
-                        <td className="px-3 py-2"><span className="font-mono text-xs">{l.request.requestNo}</span><div className="text-xs text-muted-foreground">{l.request.propertyId} · {fmtDate(l.request.createdAt)}</div></td>
+                        <td className="px-3 py-2"><span className="font-mono text-xs">{l.request.requestNo}</span><div className="text-xs text-muted-foreground">{propertyShort(l.request.propertyId)} · {fmtDate(l.request.createdAt)}</div></td>
                         <td className="px-3 py-2">{l.item ? `${l.item.code} ${l.item.name}` : ''}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{Number(l.qty).toLocaleString('vi-VN')}</td>
                         <td className="px-3 py-2">{l.request.capexProject ? `${l.request.capexProject.code} ${l.request.capexProject.name}` : <span className="text-muted-foreground">Mua thường</span>}</td>

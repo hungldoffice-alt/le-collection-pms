@@ -53,6 +53,17 @@ export const propertyStyle = (id: string) => {
   return s;
 };
 
+/**
+ * Tên ngắn của cơ sở để ghi trong câu, ô bảng, lựa chọn, thay cho mã cơ sở (LE_GARDEN → Le Garden).
+ * Có danh sách cơ sở thì ưu tiên tên ngắn đã khai ở Hệ thống; không có thì theo quy chuẩn thương hiệu, cơ sở thêm sau suy từ mã.
+ * Mã trống trả chuỗi rỗng. Không dùng ở nơi mã chính là thứ cần xem (Hệ thống → Công ty, cơ sở).
+ */
+export const propertyShort = (id: string | null | undefined, list?: { id: string; name: string; shortName?: string | null }[]) => {
+  if (!id) return '';
+  const p = list?.find((x) => x.id === id);
+  return p?.shortName || propertyStyle(id).short || p?.name || id;
+};
+
 /** Nhãn cơ sở: chấm màu + tên ngắn. */
 export function PropertyTag({ id, full, className }: { id: string; full?: boolean; className?: string }) {
   const p = propertyStyle(id);

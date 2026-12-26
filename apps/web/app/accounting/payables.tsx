@@ -8,6 +8,7 @@ import { SettlementForm } from './supplier-payment';
 import { ExportButtons } from '@/components/pms/export-buttons';
 import { AddSheet } from '@/components/pms/add-sheet';
 import { ui } from '@/lib/ui';
+import { propertyShort } from '@/components/pms/property';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
 const n = (s: string) => (s === '0' ? '' : vnd(s));
@@ -146,7 +147,7 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
                 <td className="px-3 py-1 text-xs">{dmy(i.invoiceDate)}</td>
                 <td className="font-mono text-xs">{i.serial}/{i.invoiceNo}{i.matchStatus && i.matchStatus !== 'NOT_APPLICABLE' && <div className={cn('font-sans', i.matchStatus === 'VARIANCE' ? 'text-destructive' : 'text-muted-foreground')}>{MATCH_VI[i.matchStatus]}</div>}</td>
                 <td className="text-xs">{i.supplier.name}<div className="text-muted-foreground">{i.supplier.taxCode}</div></td>
-                <td className="text-xs">{i.description}<div className="text-muted-foreground">{i.propertyId}</div></td>
+                <td className="text-xs">{i.description}<div className="whitespace-nowrap text-muted-foreground">{propertyShort(i.propertyId, p.props)}</div></td>
                 <td className="font-mono text-xs">{i.expenseAccount}</td>
                 <td className="text-right tabular-nums">{vnd(i.net)}</td>
                 <td className="text-right tabular-nums">{i.vatRateBp === null ? 'KCT' : n(i.vat)}</td>

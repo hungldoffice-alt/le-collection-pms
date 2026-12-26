@@ -57,6 +57,10 @@ describe('Báo cáo tài chính và tờ khai thuế GTGT', () => {
   });
 
   it('01/GTGT: bán ra 8% vào dòng 10% kèm phụ lục giảm thuế; chốt tờ khai bù trừ 33311/1331; huỷ chốt chỉ quản trị', async () => {
+    // kỳ chưa tới: cơ sở chưa chạy Night Audit hết kỳ được nêu bằng tên và ngày dd/mm/yyyy (trước là mã LE_HARMONY và ngày 2026-12-26)
+    const ahead = (await chief.get('/api/accounting/vat-returns/2099-12').expect(200)).body as { blockers: string[] };
+    expect(ahead.blockers).toEqual(expect.arrayContaining([expect.stringMatching(/^Le Harmony chưa chạy Night Audit hết kỳ \(đang ở ngày \d{2}\/\d{2}\/\d{4}\)$/)]));
+    expect(ahead.blockers.join(' | ')).not.toMatch(/LE_[A-Z]+|\d{4}-\d{2}-\d{2}/);
     const p = (await chief.get(`/api/accounting/vat-returns/${M}`).expect(200)).body;
     expect(p.blockers).toEqual([]);
     expect(p.warnings).toEqual([]);

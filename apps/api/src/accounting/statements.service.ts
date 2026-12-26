@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus, VatReturnStatus } from '@lc/db';
-import { fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -184,7 +184,7 @@ export class StatementsService {
        GROUP BY 1`;
     const glOut = gl.filter((g) => g.code.startsWith('3331')).reduce((a, g) => a + g.credit - g.debit, 0n);
     const glIn = gl.filter((g) => g.code.startsWith('133')).reduce((a, g) => a + g.debit - g.credit, 0n);
-    const lagging = await this.prisma.property.findMany({ where: { businessDate: { lte: toDbDate(to) } }, select: { id: true, businessDate: true } });
+    const lagging = await this.prisma.property.findMany({ where: { businessDate: { lte: toDbDate(to) } }, select: { id: true, name: true, shortName: true, businessDate: true } });
 
     return {
       period,
@@ -197,7 +197,8 @@ export class StatementsService {
       reconciliation: { outputLedger: glOut, outputReturn: r['28'], inputLedger: glIn, inputReturn: r['25'] },
       blockers: [
         ...(pend ? [`${pend} dòng folio trong kỳ chưa qua Night Audit`] : []),
-        ...lagging.map((p) => `${p.id} chưa chạy Night Audit hết kỳ (đang ở ${fromDbDate(p.businessDate)})`),
+        // Tên cơ sở và ngày viết cho người đọc (trước ghi mã LE_GARDEN và ngày dạng 2026-12-26)
+        ...lagging.map((p) => `${p.shortName || p.name} chưa chạy Night Audit hết kỳ (đang ở ngày ${fmtDate(fromDbDate(p.businessDate))})`),
       ],
       warnings: [
         ...(glOut !== r['28'] ? [`Thuế đầu ra trên sổ 33311 (${glOut}) khác tờ khai (${r['28']})`] : []),

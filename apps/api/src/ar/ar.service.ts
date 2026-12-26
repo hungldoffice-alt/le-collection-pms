@@ -519,6 +519,9 @@ export class ArService {
       this.prisma.arInvoice.findMany({ where: { ...live, issueDate: { gte: toDbDate(from), lte: toDbDate(to) } }, orderBy: [{ issueDate: 'asc' }, { invoiceNo: 'asc' }] }),
       this.prisma.arReceipt.findMany({ where: { agentId, date: { gte: toDbDate(from), lte: toDbDate(to) } }, orderBy: [{ date: 'asc' }, { receiptNo: 'asc' }] }),
     ]);
+    // Sao kê gửi đối tác ghi tên cơ sở, không ghi mã (LE_GARDEN)
+    const props = inv.length ? await this.prisma.property.findMany({ where: { id: { in: [...new Set(inv.map((i) => i.propertyId))] } }, select: { id: true, name: true, shortName: true } }) : [];
+    const pname = (id: string) => { const x = props.find((y) => y.id === id); return x?.shortName || x?.name || id; };
     // Phase 141: chênh lệch tỷ giá đã thực hiện cũng ghi vào 131 của đối tác (lãi tăng, lỗ giảm số phải thu)
     const fxWhere = { accountCode: '131', partnerType: 'AGENT', partnerId: agentId, entry: { source: 'AR_FX' } };
     const [fxBefore, fx] = await Promise.all([
@@ -531,7 +534,7 @@ export class ArService {
     const cancelledBefore = cancels.filter((c) => c.date < from).reduce((a, c) => a + c.amount, 0n);
     const opening = (invBefore._sum.amount ?? 0n) - (recBefore._sum.amount ?? 0n) + cancelledBefore + (fxBefore._sum.debit ?? 0n) - (fxBefore._sum.credit ?? 0n);
     const rows = [
-      ...inv.map((i) => ({ ord: 0, date: fromDbDate(i.issueDate), no: i.invoiceNo, description: `${i.guestName ?? ''} (${i.propertyId})${i.currency !== 'VND' && i.foreignAmount ? ` ${decStr(i.foreignAmount, currencyDp(i.currency))} ${i.currency} × ${decStr(i.invoicedFxRate!, 4)}` : ''}`.trim(), dueDate: fromDbDate(i.dueDate) as string | null, debit: i.amount, credit: 0n })),
+      ...inv.map((i) => ({ ord: 0, date: fromDbDate(i.issueDate), no: i.invoiceNo, description: `${i.guestName ?? ''} (${pname(i.propertyId)})${i.currency !== 'VND' && i.foreignAmount ? ` ${decStr(i.foreignAmount, currencyDp(i.currency))} ${i.currency} × ${decStr(i.invoicedFxRate!, 4)}` : ''}`.trim(), dueDate: fromDbDate(i.dueDate) as string | null, debit: i.amount, credit: 0n })),
       ...rec.map((r) => ({ ord: 0, date: fromDbDate(r.date), no: r.receiptNo, description: r.description ?? 'Thu tiền', dueDate: null as string | null, debit: 0n, credit: r.amount })),
       ...fx.map((l) => ({ ord: 0, date: fromDbDate(l.postingDate), no: l.entry.voucherNo, description: l.description ?? 'Chênh lệch tỷ giá', dueDate: null as string | null, debit: l.debit, credit: l.credit })),
       ...cancels.filter((c) => c.date >= from && c.date <= to).map((c) => ({ ord: 1, date: c.date as string, no: c.voucherNo, description: `Huỷ phiếu thu ${c.receiptNo}`, dueDate: null as string | null, debit: c.amount, credit: 0n })),

@@ -88,6 +88,10 @@ describe('Công nợ phải thu theo hoá đơn và báo cáo', () => {
     expect(s.opening).toBe('0');
     expect(s.totals).toEqual({ debit: '5000000', credit: '7500000' });
     expect(s.closing).toBe('-2500000');
+    // dòng hoá đơn ghi tên cơ sở cho đối tác đọc, không ghi mã cơ sở (LE_JARDIN)
+    const desc = (s.lines as { description: string }[]).map((l) => l.description);
+    expect(desc.some((t) => t.includes('(Villa Jardin)'))).toBe(true);
+    expect(desc.join(' | ')).not.toMatch(/LE_[A-Z]+/);
     const x = await a.get(`/api/ar/statement.xlsx?agentId=${agentId}&from=${bd}&to=${addDays(bd as IsoDate, 400)}`).buffer(true).parse((res, cb) => {
       const chunks: Buffer[] = [];
       res.on('data', (c: Buffer) => chunks.push(c));

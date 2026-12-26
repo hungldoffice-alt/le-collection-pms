@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/pms/status';
+import { propertyShort } from '@/components/pms/property';
 import { useRealtime } from '@/lib/realtime';
 import { cn } from '@/lib/utils';
 import { handleFeedback, rotateQr, setRequestStatus, socketTicket } from './actions';
@@ -91,7 +92,7 @@ export function RequestCard({ r, showProperty }: { r: StaffRequest; showProperty
         <div className="min-w-0">
           <p className="text-2xl font-semibold leading-none tabular-nums">{r.room}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {showProperty && `${r.propertyId} · `}
+            {showProperty && `${propertyShort(r.propertyId)} · `}
             {r.guest} · {r.reservationCode}
             {r.language === 'en' && ' · khách nói tiếng Anh'}
           </p>
