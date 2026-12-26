@@ -37,6 +37,17 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: '2026-12-26-129',
+    date: '2026-12-26',
+    title: 'Chốt quỹ phòng đại lý: tính VAT và xuất hoá đơn cho đối tác',
+    prs: '[129]',
+    items: [
+      { kind: 'Thay đổi', text: 'Tiền phòng mua đứt không dùng hoặc thiếu cam kết nay là doanh thu có VAT (giá hợp đồng đã gồm VAT), không còn ghi vào phí huỷ. Thuế suất lấy theo ngày cuối kỳ.', roles: [AC, MG, SA] },
+      { kind: 'Mới', text: 'Chốt kỳ xong, khoản này nằm ở màn Hoá đơn điện tử để xuất cho đối tác theo mã số thuế. Không bấm thì hệ thống tự xuất như hoá đơn trả phòng.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Đối tác phải có mã số thuế và địa chỉ mới chốt được; nhập ngay trên trang Quỹ phòng của hợp đồng. Đã xuất hoá đơn thì lập hoá đơn điều chỉnh giảm trước khi huỷ chốt.', roles: [AC, MG, SA] },
+    ],
+  },
+  {
     id: '2026-12-26-128',
     date: '2026-12-26',
     title: 'Sổ cái, sổ công nợ: số dư cuối kỳ luôn tính đủ mọi dòng',

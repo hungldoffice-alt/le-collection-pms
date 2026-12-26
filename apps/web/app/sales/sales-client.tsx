@@ -33,7 +33,7 @@ function useAct() {
 }
 
 export function AgentForm() {
-  const [f, setF] = useState({ code: '', name: '', kind: 'TA', taxCode: '', contactName: '', phone: '', email: '', paymentTermDays: 0 });
+  const [f, setF] = useState({ code: '', name: '', kind: 'TA', taxCode: '', address: '', contactName: '', phone: '', email: '', paymentTermDays: 0 });
   const { act, pending, note } = useAct();
   const set = (k: string, v: string | number) => setF((x) => ({ ...x, [k]: v }));
   return (
@@ -45,6 +45,7 @@ export function AgentForm() {
         <option value="TA">Đại lý lữ hành (TA)</option><option value="TO">Công ty lữ hành, giá net (TO)</option><option value="OTA">OTA</option><option value="CORPORATE">Doanh nghiệp</option>
       </select>
       <input className={input} placeholder="Mã số thuế" aria-label="Mã số thuế" value={f.taxCode} onChange={(e) => set('taxCode', e.target.value)} />
+      <input className={input} placeholder="Địa chỉ trên hoá đơn" aria-label="Địa chỉ trên hoá đơn" maxLength={250} value={f.address} onChange={(e) => set('address', e.target.value)} />
       <input className={input} placeholder="Người liên hệ" aria-label="Người liên hệ" value={f.contactName} onChange={(e) => set('contactName', e.target.value)} />
       <div className="grid grid-cols-2 gap-2">
         <input className={input} placeholder="Điện thoại" aria-label="Điện thoại" value={f.phone} onChange={(e) => set('phone', e.target.value)} />

@@ -9,7 +9,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { ALLOTMENT_KIND, kindTerms, periodText } from '../../../allotment-labels';
 import { AllotmentForm } from '../../../sales-client';
-import { PeriodAction } from './client';
+import { BuyerInfo, PeriodAction } from './client';
 import type { Cell, SettlementView } from './types';
 
 const DAYS = 28;
@@ -29,6 +29,9 @@ export default async function ContractAllotmentPage(props: { params: Promise<{ i
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const has = (roles: string[], perm: string) => isAdmin || (me.roles.some((r) => roles.includes(r.role) && (r.propertyId === null || r.propertyId === c.propertyId)) && !!me.perms?.some((x) => (x.propertyId === null || x.propertyId === c.propertyId) && x.codes.includes(perm)));
   const canEdit = c.isActive && has(['SALES', 'MANAGER'], 'SM.CONTRACT');
+  const canAgent = has(['SALES', 'MANAGER'], 'SM.AGENT');
+  const noBuyer = c.allotmentKind !== 'SOFT' && !c.agent.isForeign && (!c.agent.taxCode || !c.agent.address?.trim());
+  const invoiceText = (p: SettlementView['periods'][number]) => (!p.settled?.folioId ? '' : p.einvoice ? (p.einvoice.status === 'ISSUED' ? `Hoá đơn ${p.einvoice.symbol} số ${p.einvoice.number}. ` : p.einvoice.status === 'FAILED' ? 'Hoá đơn gửi lỗi. ' : 'Hoá đơn đang chờ cấp mã. ') : c.agent.isForeign ? 'Kế toán lập hoá đơn riêng. ' : 'Chưa xuất hoá đơn. ');
   const canSettle = has(['ACCOUNTANT', 'MANAGER'], 'AR.ALLOTMENT');
   const link = (d: string) => `/sales/contracts/${id}/allotment?from=${d}`;
   const sum = (k: 'rooms' | 'picked' | 'outstanding') => cells.reduce((a, x) => a + x[k], 0);
@@ -88,6 +91,7 @@ export default async function ContractAllotmentPage(props: { params: Promise<{ i
       {c.allotmentKind !== 'SOFT' && (
         <section className="space-y-2">
           <h2 className="font-medium">{c.allotmentKind === 'HARD' ? 'Phòng mua đứt không dùng' : 'Cam kết sản lượng'} theo kỳ</h2>
+          {noBuyer && <BuyerInfo agent={c.agent} canEdit={canAgent} />}
           {v.periods.length === 0 ? <p className={ui.empty}>Chưa đặt quỹ phòng cho hợp đồng này.</p> : (
             <div className="relative overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
@@ -103,7 +107,7 @@ export default async function ContractAllotmentPage(props: { params: Promise<{ i
                         {c.allotmentKind === 'COMMIT' && <td className="text-right tabular-nums">{s?.guaranteedNights ?? p.guaranteed}</td>}
                         <td className="text-right tabular-nums">{s?.shortfallNights ?? p.shortfall}</td>
                         <td className="whitespace-nowrap text-right font-medium"><Money value={s?.amount ?? p.amount} /> ₫{!s && p.state !== 'DUE' && <div className="text-xs font-normal text-muted-foreground">dự kiến</div>}</td>
-                        <td><Badge variant={STATE[p.state][0]}>{STATE[p.state][1]}</Badge>{s && <div className="mt-1 text-xs text-muted-foreground">{s.arInvoiceNo ? `Công nợ ${s.arInvoiceNo}. ` : ''}{s.createdBy}, {fmtDateTime(s.createdAt)}</div>}</td>
+                        <td><Badge variant={STATE[p.state][0]}>{STATE[p.state][1]}</Badge>{s && <div className="mt-1 text-xs text-muted-foreground">{s.arInvoiceNo ? `Công nợ ${s.arInvoiceNo}. ` : ''}{s.folioId && !c.agent.isForeign ? <Link href={`/invoices?property=${c.propertyId}`} className="text-primary underline underline-offset-4">{invoiceText(p)}</Link> : invoiceText(p)}{s.createdBy}, {fmtDateTime(s.createdAt)}</div>}</td>
                         <td className="text-right">{canSettle && (p.state === 'DUE' || s) && <PeriodAction id={id} subject={`${c.agent.name} · ${c.code}`} row={p} />}</td>
                       </tr>
                     );
@@ -118,7 +122,7 @@ export default async function ContractAllotmentPage(props: { params: Promise<{ i
               <ul className="mt-2 space-y-1 text-xs">{p.lines.map((l) => <li key={l.night + l.roomType}>{fmtDate(l.night)}, {l.roomType}: quỹ {l.rooms}, dùng {l.picked}, không dùng {l.unused}, giá <Money value={l.rate} /> ₫</li>)}</ul>
             </details>
           ))}
-          <p className="text-xs text-muted-foreground">Chốt được khi mọi đêm của kỳ đã qua. Số phải trả ghi vào một folio riêng (Phí huỷ, không đến, không VAT) rồi chuyển sang công nợ đối tác; hệ thống không tự xuất hoá đơn điện tử cho khoản này. Khách đối tác huỷ hoặc không đến thì phòng tính là không dùng: kiểm tra để không thu trùng với phí không đến.</p>
+          <p className="text-xs text-muted-foreground">Quyết toán cuối kỳ: chốt được sau kiểm toán đêm của đêm cuối. Số tiền theo giá hợp đồng, đã gồm VAT, chuyển sang công nợ đối tác. {c.agent.isForeign ? 'Đối tác nước ngoài không có mã số thuế Việt Nam nên kế toán lập hoá đơn riêng.' : 'Hoá đơn điện tử xuất cho đối tác: kế toán bấm xuất ở màn Hoá đơn điện tử, không bấm thì hệ thống tự xuất. Đã xuất hoá đơn thì muốn huỷ chốt phải lập hoá đơn điều chỉnh giảm trước.'} Khách đối tác huỷ hoặc không đến thì phòng tính là không dùng: kiểm tra để không thu trùng với phí không đến.</p>
           {v.voided.length > 0 && (
             <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">Biên bản đã huỷ ({v.voided.length})</summary>
               <ul className="mt-2 space-y-1 text-xs">{v.voided.map((s) => <li key={s.id}>{periodText(s.period)}: <Money value={s.amount} /> ₫, {s.voidedBy} huỷ {s.voidedAt ? fmtDateTime(s.voidedAt) : ''}: {s.voidReason}</li>)}</ul>
