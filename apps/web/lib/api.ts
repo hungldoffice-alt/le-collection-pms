@@ -698,12 +698,14 @@ export interface PayrollRunDetail extends PayrollRunRow { config: PayrollConfig;
 export interface PermModule { key: string; label: string; smile: string; description: string }
 export interface PermDef { code: string; module: string; label: string; smile: string; roles: string[]; sensitive?: boolean }
 export interface PermCatalog { modules: PermModule[]; permissions: PermDef[]; roles: { code: string; label: string; perms: string[] }[]; templates: { code: string; name: string; department: string; roles: string[]; perms: string[] }[] }
-export interface PositionRow { id: string; code: string; name: string; department: string; roles: string[]; perms: string[]; isActive: boolean; note: string | null; userCount: number; updatedAt: string; updatedBy: string | null }
+export interface PositionRow { id: string; code: string; name: string; department: string; roles: string[]; perms: string[]; isActive: boolean; note: string | null; userCount: number; updatedAt: string; updatedBy: string | null; /** Nhóm đặc quyền (tên tiếng Việt); rỗng = nhân viên thông thường */ privileged: string[] }
 export interface UserRow {
   id: string; username: string; fullName: string; isActive: boolean; lockReason: string | null; lockedAt: string | null; lockedBy: string | null; lastLoginAt: string | null; createdAt: string;
   roles: { role: string; propertyId: string | null }[];
   positions: { id: string; propertyId: string | null; position: { id: string; code: string; name: string; department: string } }[];
   employee: { id: string; code: string; fullName: string; propertyId: string; status: string } | null;
+  /** Vì sao người đang xem không sửa được tài khoản này; null = sửa được */
+  lockedFor: string | null;
 }
 /** Nhân viên để gắn với tài khoản (GET users/linkable-employees) */
 export interface LinkableEmployee { id: string; code: string; fullName: string; propertyId: string; position: string; status: string; userId: string | null }

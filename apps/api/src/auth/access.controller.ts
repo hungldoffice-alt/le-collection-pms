@@ -52,8 +52,8 @@ export class AccessController {
   @Allow(ANYONE, 'any')
   @Perm('SYS.USER')
   @Sensitive()
-  users() {
-    return this.access.users();
+  users(@CurrentUser() u: AuthUser) {
+    return this.access.users(u);
   }
   @Get('users/:id/access')
   @Allow(ANYONE, 'any')
@@ -101,8 +101,8 @@ export class AccessController {
   @Allow(ANYONE, 'any')
   @Perm('SYS.USER')
   @Sensitive()
-  linkableEmployees() {
-    return this.access.linkableEmployees();
+  linkableEmployees(@CurrentUser() u: AuthUser) {
+    return this.access.linkableEmployees(u);
   }
   /** Gắn / bỏ gắn hồ sơ nhân viên với tài khoản (employeeId null = bỏ gắn) */
   @Put('users/:id/employee')

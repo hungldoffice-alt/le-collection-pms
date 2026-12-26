@@ -1,5 +1,4 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Role } from '@lc/db';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { sessionTtlMs, type DeviceInfo } from './session-store';
@@ -7,6 +6,7 @@ import { sessionTtlMs, type DeviceInfo } from './session-store';
 export { cleanDeviceId, revokeAllSessionsTx, type DeviceInfo } from './session-store';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import type { AuthUser } from './auth.types';
+import { heldInclude, holdsAdmin, isChainAdmin } from './account-guard';
 
 
 /**
@@ -72,12 +72,11 @@ export class SessionService {
     return { revoked: rows.length };
   }
 
-  /** Quản trị chỉ xem / thu hồi phiên của tài khoản quản trị khi chính mình là quản trị */
+  /** Phiên của tài khoản quản trị (kể cả quản trị qua chức danh) chỉ quản trị toàn hệ thống được xem / thu hồi */
   async assertTarget(actor: AuthUser, userId: string) {
-    const u = await this.prisma.user.findUnique({ where: { id: userId }, include: { roles: true } });
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, include: heldInclude() });
     if (!u) throw new NotFoundException('Không có tài khoản');
-    const actorAdmin = actor.roles.some((r) => r.role === Role.ADMIN);
-    if (u.roles.some((r) => r.role === Role.ADMIN) && !actorAdmin) throw new ForbiddenException('Chỉ quản trị toàn chuỗi được thu hồi phiên của tài khoản quản trị');
+    if (holdsAdmin(u) && !isChainAdmin(actor)) throw new ForbiddenException('Chỉ quản trị toàn chuỗi được thu hồi phiên của tài khoản quản trị');
     return u;
   }
 }

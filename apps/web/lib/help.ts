@@ -115,7 +115,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   '/me': { title: 'Của tôi', intro: 'Chấm công, đơn nghỉ phép, phiếu lương của chính mình.' },
   '/me/access': { title: 'Quyền của tôi', intro: 'Chức danh, vai trò và các thao tác bạn được phép làm ở từng cơ sở. Cần thêm quyền thì nhờ quản trị chuỗi.' },
   '/admin': { title: 'Quản trị', intro: 'Tài khoản, chức danh và quyền, công ty và cơ sở, cấu hình phòng, nhật ký hệ thống.', tips: ['Chỉ quản trị toàn chuỗi cấp được quyền quản trị.'] },
-  '/admin/users': { title: 'Tài khoản', intro: 'Tạo tài khoản, gán chức danh theo cơ sở, khoá/mở khoá.', tips: ['Khoá tài khoản phải ghi lý do; nhân viên nghỉ việc tự khoá vĩnh viễn.'] },
+  '/admin/users': { title: 'Tài khoản', intro: 'Tạo tài khoản, gán chức danh theo cơ sở, khoá/mở khoá.', tips: ['Khoá tài khoản phải ghi lý do; nhân viên nghỉ việc tự khoá vĩnh viễn.', 'Tài khoản quản lý, kế toán, nhân sự, kiểm toán, quản trị hoặc phạm vi toàn chuỗi chỉ quản trị toàn hệ thống cấp và sửa được.'] },
   '/admin/positions': { title: 'Chức danh, phân quyền', intro: 'Ma trận quyền theo chức danh; một người có nhiều chức danh thì cộng quyền.' },
   '/admin/pii-policy': { title: 'Chính sách che dữ liệu cá nhân', intro: 'Chức danh nào thấy đầy đủ số CCCD, hộ chiếu, ai chỉ thấy 4 số cuối, ở màn hình nào.', tips: ['Bảng tính từ quyền đang cấp: muốn đổi thì sửa quyền FO.GUEST.PII, FO.RESIDENCE, FO.GUEST.EXPORT ở trang Chức danh, phân quyền.'] },
   '/admin/audit': { title: 'Nhật ký hệ thống', intro: 'Ai làm gì, lúc nào, trước và sau thay đổi.', tips: ['Bấm tên người để chỉ xem thao tác của người đó.', 'Mở Chi tiết kỹ thuật để xem mã thao tác, mã đối tượng và mọi trường thay đổi.'] },

@@ -57,6 +57,17 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: '2026-12-26-137',
+    date: '2026-12-26',
+    title: 'Quản lý tài khoản: rõ ai được cấp quyền gì',
+    prs: '[137]',
+    items: [
+      { kind: 'Thay đổi', text: 'Người quản lý tài khoản tại cơ sở cấp, sửa, khoá và đặt lại mật khẩu cho nhân viên thông thường ở cơ sở mình. Tài khoản quản lý, kế toán, nhân sự, kiểm toán, quản trị hoặc phạm vi toàn chuỗi do quản trị toàn hệ thống cấp.' },
+      { kind: 'Thay đổi', text: 'Thêm và sửa chức danh dùng chung chỉ còn quản trị toàn hệ thống làm được.' },
+      { kind: 'Lưu ý', text: 'Quyền đang có của mọi tài khoản giữ nguyên, không ai bị gỡ quyền.' },
+    ],
+  },
+  {
     id: '2026-12-26-136',
     date: '2026-12-26',
     title: 'Cảnh báo hoàn tiền theo số tiền (đang tắt, quản trị đặt mức)',

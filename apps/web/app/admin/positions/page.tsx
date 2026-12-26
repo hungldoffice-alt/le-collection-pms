@@ -23,9 +23,10 @@ type SP = { tab?: string; dept?: string; module?: string };
 export default async function PositionsPage(props: { searchParams: Promise<SP> }) {
   const sp = await props.searchParams;
   const [me, cat, positions] = await Promise.all([api<Me>('/auth/me'), api<PermCatalog>('/permissions'), api<PositionRow[]>('/positions')]);
-  const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
-  const canEdit = isAdmin || !!me.perms?.some((p) => p.codes.includes('SYS.USER'));
-  if (!canEdit && !me.roles.some((r) => r.role === 'MANAGER' || r.role === 'VIEWER'))
+  // Chức danh dùng chung mọi cơ sở: chỉ quản trị toàn hệ thống sửa; người quản lý tài khoản xem được
+  const canEdit = me.roles.some((r) => r.role === 'ADMIN' && r.propertyId === null);
+  const canView = canEdit || me.roles.some((r) => r.role === 'ADMIN') || !!me.perms?.some((p) => p.codes.includes('SYS.USER'));
+  if (!canView && !me.roles.some((r) => r.role === 'MANAGER' || r.role === 'VIEWER'))
     return <EmptyState title="Bạn chưa được cấp quyền xem phân quyền" description="Liên hệ bộ phận CNTT hoặc quản trị hệ thống." action={<Link className={ui.ghost} href="/">Về trang chủ</Link>} />;
   const tab: Tab = (TABS.some(([k]) => k === sp.tab) ? sp.tab : 'matrix') as Tab;
   const depts = [...new Set(positions.map((p) => p.department))];
@@ -45,7 +46,7 @@ export default async function PositionsPage(props: { searchParams: Promise<SP> }
               <LoadTemplatesButton />
               <PositionDialog cat={cat} trigger={<button type="button" className={ui.primary}>Thêm chức danh</button>} />
             </div>
-          ) : undefined
+          ) : canView ? <span className="text-sm text-muted-foreground">Chỉ quản trị toàn hệ thống được thêm hoặc sửa chức danh</span> : undefined
         }
       />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -106,7 +107,7 @@ function Matrix({ cat, positions, depts, dept, mod, href, canEdit }: { cat: Perm
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">Bấm tên chức danh để sửa quyền. Quyền có nhãn Nhạy cảm cần cân nhắc trước khi cấp. Cột Smile là mã tham chiếu trong quy định phân quyền Smile.</p>
+      <p className="text-xs text-muted-foreground">{canEdit ? 'Bấm tên chức danh để sửa quyền. ' : ''}Quyền có nhãn Nhạy cảm cần cân nhắc trước khi cấp. Cột Smile là mã tham chiếu trong quy định phân quyền Smile.</p>
     </div>
   );
 }
