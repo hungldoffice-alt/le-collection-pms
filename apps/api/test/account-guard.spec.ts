@@ -61,7 +61,6 @@ describe('Quản lý tài khoản không leo thang quyền', () => {
   });
 
   it('không cấp được chức danh, vai trò đặc quyền; câu báo nói rõ nhóm và không lộ mã quyền', async () => {
-    const before = await ctx.prisma.user.count();
     for (const code of ['GM', 'QL-CS', 'FOM', 'EHK', 'SPA-MGR', 'KTT', 'GC', 'HR-OFFICER', 'ITM', 'LEGAL', 'DOS']) {
       const r = await tryCreate('ag.no', byPos(code));
       expect({ code, status: r.status }).toEqual({ code, status: 403 });
@@ -71,7 +70,7 @@ describe('Quản lý tài khoản không leo thang quyền', () => {
     for (const role of ['ADMIN', 'MANAGER', 'ACCOUNTANT', 'HR', 'EXTERNAL_AUDITOR']) await tryCreate('ag.no', { roles: [{ role, propertyId: P }] }).expect(403);
     // một dòng hợp lệ không che được dòng đặc quyền
     await tryCreate('ag.no', { positions: [...byPos('GSA').positions, ...byPos('KTT').positions] }).expect(403);
-    expect(await ctx.prisma.user.count()).toBe(before);
+    expect(await ctx.prisma.user.count({ where: { username: 'ag.no' } })).toBe(0);
   });
 
   it('nhìn theo quyền thật của chức danh, không theo tên hay vai trò', async () => {

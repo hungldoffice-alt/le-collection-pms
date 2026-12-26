@@ -4,6 +4,7 @@ import { evaluateExposure, fromDbDate, nightsBetween, type ExposureParts, type I
 import type { AuthUser } from '../auth/auth.types';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { agentOutstandingTx } from './ar-invoice';
+import { cancelledReceiptsTx } from './ar-receipt';
 
 /** Ngưỡng cảnh báo sắp chạm hạn mức (phần vạn), mặc định 80% */
 export const exposureWarnBp = () => {
@@ -41,7 +42,9 @@ function unpostedValue(r: ResRow) {
  */
 export async function agentExposureTx(tx: Tx, agentId: string) {
   const outstanding = await agentOutstandingTx(tx, agentId);
-  const receipts = await tx.arReceipt.findMany({ where: { agentId }, select: { amount: true, allocations: { where: { unappliedAt: null }, select: { amount: true, receiptAmount: true } } } });
+  // phiếu thu đã huỷ (chứng từ đã đảo) không còn là tiền thu chưa cấn trừ
+  const dead = await cancelledReceiptsTx(tx, { agentId });
+  const receipts = (await tx.arReceipt.findMany({ where: { agentId }, select: { id: true, amount: true, allocations: { where: { unappliedAt: null }, select: { amount: true, receiptAmount: true } } } })).filter((r) => !dead.has(r.id));
   const unapplied = receipts.reduce((s, r) => {
     const used = r.allocations.reduce((a, x) => a + (x.receiptAmount ?? x.amount), 0n);
     return s + (r.amount > used ? r.amount - used : 0n);

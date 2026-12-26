@@ -22,6 +22,7 @@ Nguồn duy nhất: `packages/shared/src/confirm.ts` (`CONFIRM_RULES`). Giao di�
 - `ch.route`: Đặt quy tắc định tuyến folio
 - `ch.route_end`: Kết thúc quy tắc định tuyến folio
 - `ar.transfer`: Chuyển sang công nợ
+- `ar.receipt_adopt`: Nhận khoản thu ghi ở Kế toán thành phiếu thu công nợ
 - `pos.shift_close`: Đóng ca thu ngân
 - `pos.settle_room`: Chuyển bill vào phòng hoặc công nợ
 - `fnb.kitchen_clear`: Dọn phiếu bếp cũ của hoá đơn đã thanh toán

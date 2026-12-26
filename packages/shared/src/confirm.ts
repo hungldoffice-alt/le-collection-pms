@@ -31,6 +31,7 @@ export const CONFIRM_RULES = {
   'ch.route': { level: 1, label: 'Đặt quy tắc định tuyến folio' },
   'ch.route_end': { level: 1, label: 'Kết thúc quy tắc định tuyến folio' },
   'ar.transfer': { level: 1, label: 'Chuyển sang công nợ' },
+  'ar.receipt_adopt': { level: 1, label: 'Nhận khoản thu ghi ở Kế toán thành phiếu thu công nợ' },
   'pos.shift_close': { level: 1, label: 'Đóng ca thu ngân' },
   'pos.settle_room': { level: 1, label: 'Chuyển bill vào phòng hoặc công nợ' },
   // Mức 2: quyền nhạy cảm, bắt buộc lý do

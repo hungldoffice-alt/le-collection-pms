@@ -1,6 +1,6 @@
 import { DEDUCTIBILITY_LABEL, fmtDate } from '@lc/shared';
 import Link from 'next/link';
-import { vnd, type Aging, type LedgerAccountRow, type PartnerBalances, type PartnerLedger, type Property, type PurchaseInvoiceRow, type SalesAgent, type Supplier } from '@/lib/api';
+import { vnd, type Aging, type LedgerAccountRow, type PartnerBalances, type PartnerLedger, type Property, type PurchaseInvoiceRow, type Supplier } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { CancelInvoiceButton, NonCashRefButton, PurchaseInvoiceForm, SettlementForm, SupplierForm } from './payables-client';
@@ -13,11 +13,11 @@ const ACCOUNTS = [['131', 'Phải thu khách hàng'], ['331', 'Phải trả ngư
 const MATCH_VI: Record<string, string> = { MATCHED: 'Khớp PO, nhập kho', VARIANCE: 'Lệch đối chiếu: chặn trả', VARIANCE_APPROVED: 'Đã duyệt chênh lệch' };
 const TYPE_VI: Record<string, string> = { AGENT: 'Đối tác', SUPPLIER: 'Nhà cung cấp', EMPLOYEE: 'Nhân viên', GUEST: 'Khách', NONE: '' };
 
-/** Tab Công nợ: tổng hợp theo đối tượng, sổ chi tiết một đối tượng, tuổi nợ; thu/trả công nợ. */
+/** Tab Công nợ: tổng hợp theo đối tượng, sổ chi tiết một đối tượng, tuổi nợ; trả nhà cung cấp (thu tiền đối tác lập ở Công nợ phải thu). */
 export async function Partners(p: { from: string; to: string; pid: string; account: string; view: string; partnerType?: string; partnerId?: string; link: (x: Record<string, string>) => string; props: Property[]; chainWide: boolean }) {
   const scope: Record<string, string> = p.pid ? { propertyId: p.pid } : {};
   const qs = new URLSearchParams({ account: p.account, from: p.from, to: p.to, ...scope }).toString();
-  const [agents, suppliers] = await Promise.all([api<SalesAgent[]>('/sales/agents'), api<Supplier[]>('/accounting/suppliers')]);
+  const suppliers = await api<Supplier[]>('/accounting/suppliers');
   const chips = (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       {ACCOUNTS.map(([a, label]) => <Link key={a} href={p.link({ account: a, view: p.view })} className={cn('rounded-full border px-3 py-1 text-xs', a === p.account ? 'border-brand bg-brand text-brand-fg' : 'border-border')} title={label}>{a} {label}</Link>)}
@@ -32,7 +32,7 @@ export async function Partners(p: { from: string; to: string; pid: string; accou
     const b = await api<PartnerLedger>(`/accounting/partner-ledger?${lq}`);
     body = (
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <h2 className="font-medium">Sổ chi tiết công nợ TK {b.account.code}: {b.partner.name}</h2>
           <div className="flex gap-2"><Link className="rounded-md border border-border px-3 py-1.5" href={p.link({ account: p.account })}>← Tổng hợp</Link><ExportButtons href={`/accounting/export/partner-ledger?${lq}`} csv /></div>
         </div>
@@ -82,7 +82,7 @@ export async function Partners(p: { from: string; to: string; pid: string; accou
     const t = await api<PartnerBalances>(`/accounting/partners?${qs}`);
     body = (
       <div className="space-y-2">
-        <div className="flex justify-between text-sm"><h2 className="font-medium">Tổng hợp công nợ TK {t.account.code} – {t.account.name}</h2><ExportButtons href={`/accounting/export/partners?${qs}`} csv /></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><h2 className="font-medium">Tổng hợp công nợ TK {t.account.code} – {t.account.name}</h2><ExportButtons href={`/accounting/export/partners?${qs}`} csv /></div>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted text-xs text-muted-foreground">
@@ -106,9 +106,10 @@ export async function Partners(p: { from: string; to: string; pid: string; accou
     );
   }
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-      <div className="space-y-3">{chips}{body}</div>
-      <SettlementForm agents={agents} suppliers={suppliers} props={p.props} chainWide={p.chainWide} defaultProperty={p.pid} />
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      {/* min-w-0: cột co được theo màn hình điện thoại, bảng rộng cuộn trong khung của nó thay vì kéo cả trang tràn ngang */}
+      <div className="min-w-0 space-y-3">{chips}{body}</div>
+      <SettlementForm suppliers={suppliers} props={p.props} chainWide={p.chainWide} defaultProperty={p.pid} />
     </div>
   );
 }
