@@ -109,7 +109,7 @@ export default async function LinenParPage(
         ) : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
-              <tr><th className="py-1">Loại</th><th className="text-right">{LINEN_STATE_LABEL.ON_PROPERTY_CLEAN}</th><th className="text-right">{LINEN_STATE_LABEL.IN_TRANSIT}</th><th className="text-right">{LINEN_STATE_LABEL.AT_LAUNDRY_PLANT}</th><th className="text-right">Dùng được</th><th className="text-right">Cần theo định mức</th><th className="pl-3">Tồn so với 1 lượt</th></tr>
+              <tr><th className="min-w-32 py-1">Loại</th><th className="text-right">{LINEN_STATE_LABEL.ON_PROPERTY_CLEAN}</th><th className="text-right">{LINEN_STATE_LABEL.IN_TRANSIT}</th><th className="text-right">{LINEN_STATE_LABEL.AT_LAUNDRY_PLANT}</th><th className="text-right">Dùng được</th><th className="text-right">Cần theo định mức</th><th className="pl-3">Tồn so với 1 lượt</th></tr>
             </thead>
             <tbody>
               {ov.items.map((x) => (
@@ -134,7 +134,7 @@ export default async function LinenParPage(
         <h2 className="font-semibold">{pname}</h2>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground">
-            <tr><th className="py-1">Loại</th><th className="text-right">Tại cơ sở</th><th className="text-right">Đang chuyển</th><th className="text-right">Ở xưởng</th><th className="text-right">Phòng</th><th className="pl-3">So với 1 lượt</th></tr>
+            <tr><th className="min-w-32 py-1">Loại</th><th className="text-right">Tại cơ sở</th><th className="text-right">Đang chuyển</th><th className="text-right">Ở xưởng</th><th className="text-right">Phòng</th><th className="pl-3">So với 1 lượt</th></tr>
           </thead>
           <tbody>
             {ov.items.map((x) => {
@@ -170,7 +170,7 @@ export default async function LinenParPage(
         </p>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground">
-            <tr><th className="py-1">Loại</th><th className="text-right">Gửi</th><th className="text-right">Sạch về</th><th className="text-right">Giặt lại</th><th className="text-right">Hỏng</th><th className="text-right">Mất</th><th className="text-right">Hao hụt</th><th className="text-right">Lần giặt bình quân</th></tr>
+            <tr><th className="min-w-32 py-1">Loại</th><th className="text-right">Gửi</th><th className="text-right">Sạch về</th><th className="text-right">Giặt lại</th><th className="text-right">Hỏng</th><th className="text-right">Mất</th><th className="text-right">Hao hụt</th><th className="text-right">Lần giặt bình quân</th></tr>
           </thead>
           <tbody>
             {life.rows.map((r) => (
@@ -197,7 +197,7 @@ export default async function LinenParPage(
           <h2 className="font-semibold">Định mức từng loại</h2>
           <p className="text-sm text-muted-foreground">Số cái mỗi phòng cho một lượt thay (0 là không theo dõi), định mức theo lượt (mặc định 3), đơn giá để tính hao hụt, số lần giặt dự kiến để báo sắp hết tuổi thọ.</p>
           <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Loại</th><th>Cái/phòng</th><th>Lượt</th><th>Đơn giá</th><th>Lần giặt</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="min-w-32 py-1">Loại</th><th>Cái/phòng</th><th>Lượt</th><th>Đơn giá</th><th>Lần giặt</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>{ov.items.map((x) => <ParItemRow key={x.item.id} item={x.item} />)}</tbody>
           </table></div>
         </section>

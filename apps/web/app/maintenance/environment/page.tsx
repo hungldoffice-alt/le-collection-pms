@@ -101,7 +101,7 @@ export default async function EnvironmentPage(props0: { searchParams: Promise<{ 
         </div>
         {ov.plants.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Chưa khai báo trạm xử lý nào.{manager ? '' : ' Quản lý cơ sở khai báo trạm và giới hạn xả thải theo giấy phép.'}</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Trạm</th><th>Quy chuẩn, giới hạn</th><th className="whitespace-nowrap pl-3 text-right">Công suất</th><th className="whitespace-nowrap pl-3">Hôm qua</th><th className="whitespace-nowrap pl-3">Hôm nay</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="min-w-28 py-1">Trạm</th><th className="min-w-56">Quy chuẩn, giới hạn</th><th className="whitespace-nowrap pl-3 text-right">Công suất</th><th className="whitespace-nowrap pl-3">Hôm qua</th><th className="whitespace-nowrap pl-3">Hôm nay</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {ov.plants.map((p) => (
                 <tr key={p.id} className={cn('border-t border-border align-top', !p.isActive && 'text-muted-foreground')}>
