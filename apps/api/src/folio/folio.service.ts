@@ -9,6 +9,8 @@ import { addDays, DEPARTMENTS, DepartmentCode, DepartmentDef, FX_GAIN_ACCOUNT, F
 import { remainingOfTx, resolveTaxRuleTx } from '../common/tax-rule';
 
 const FOREIGN_METHODS: PaymentMethod[] = [PaymentMethod.CASH, PaymentMethod.CARD, PaymentMethod.BANK_TRANSFER];
+/** Không phải tiền khách đã trả: không tính vào số được hoàn, và có đường huỷ riêng tự giới hạn theo khoản gốc */
+const NON_CASH_SETTLEMENTS: PaymentMethod[] = [PaymentMethod.CITY_LEDGER, PaymentMethod.GIFT_VOUCHER, PaymentMethod.LOYALTY];
 /** Tỷ giá thanh toán của ngân hàng chỉ được lệch tối đa 5% so với tỷ giá ngày (chặn nhập nhầm số) */
 const SETTLE_RATE_MAX_DEVIATION = new Prisma.Decimal('0.05');
 /** Chênh lệch tỷ giá tối đa được khép tự động trên một folio (VND); lớn hơn là sai sót cần kế toán xem */
@@ -106,9 +108,9 @@ export class FolioService {
 
   /** Thu tiền (số dương) hoặc hoàn tiền (số âm) vào folio, ghi theo ngày kinh doanh hiện tại. */
   async pay(folioId: string, input: { method: PaymentMethod; amount?: string; reference?: string; agentId?: string; voucherCode?: string; isDeposit?: boolean; currency?: string; foreignAmount?: string; vndAmount?: string; reason?: string; cardScheme?: string; loyaltyVelocityOverride?: boolean }, actor?: string) {
-    // Hoàn tiền mặt cho khách: bắt buộc lý do (một người làm được, ca đêm chỉ có một lễ tân; được ghi nhật ký nhạy cảm)
+    // Hoàn tiền cho khách, bằng hình thức nào cũng bắt buộc lý do (một người làm được, ca đêm chỉ có một lễ tân; được ghi nhật ký nhạy cảm)
     const negative = (input.amount ?? '').startsWith('-') || (input.foreignAmount ?? '').startsWith('-');
-    if (negative && input.method === PaymentMethod.CASH && (input.reason ?? '').trim().length < 10) throw new BadRequestException('Hoàn tiền mặt cần lý do tối thiểu 10 ký tự');
+    if (negative && (input.reason ?? '').trim().length < 10) throw new BadRequestException('Hoàn tiền cần lý do tối thiểu 10 ký tự');
     if (input.currency && input.currency !== 'VND') {
       // Ngoại tệ: quy đổi VND theo tỷ giá của ngày kinh doanh (hoặc tỷ giá gần nhất trong 7 ngày trước)
       if (!FOREIGN_METHODS.includes(input.method)) throw new BadRequestException('Ngoại tệ chỉ nhận tiền mặt, thẻ hoặc chuyển khoản');
@@ -148,6 +150,7 @@ export class FolioService {
     if (!folio) throw new NotFoundException('Không có folio');
     const property = await lockPropertyShared(tx, folio.propertyId);
     if (folio.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+    if (a.amount < 0n && !a.reversalOfId && !NON_CASH_SETTLEMENTS.includes(a.method)) await this.checkRefundCap(tx, folio, a.amount);
     // Chuyển công nợ (city ledger): số tiền chuyển từ công nợ khách sang công nợ đối tác (TK 131 chi tiết theo đối tác)
     let agentId: string | null = null;
     if (a.method === PaymentMethod.CITY_LEDGER) {
@@ -179,6 +182,24 @@ export class FolioService {
     // Đặt phòng chờ xác nhận nhận được tiền (cọc tay, VietQR) thì tự xác nhận
     if (folio.reservationId && folio.reservation?.status === 'TENTATIVE' && a.amount > 0n && !a.reversalOfId) await confirmTentativeOnPaymentTx(tx, folio.reservationId, this.audit, a.actor ?? 'system', p.id);
     return p;
+  }
+
+  /**
+   * Hoàn tiền (khoản âm không phải huỷ một khoản thu cụ thể) không vượt số tiền thật folio đã nhận.
+   * Số được hoàn = mọi khoản tiền thật của folio (thu, huỷ thu, hoàn trước đó) cộng lại; không tính chuyển công nợ, phiếu quà tặng, điểm thưởng
+   * vì đó không phải tiền khách đã trả. Khoá dòng folio để hai lệnh hoàn cùng lúc không cùng lọt.
+   * Folio điều chỉnh sau trả phòng: folio gốc đã đóng nên tiền nằm ở các folio khác của cùng đặt phòng; trần tính trên cả đặt phòng.
+   */
+  private async checkRefundCap(tx: Tx, folio: { id: string; reservationId: string | null; adjustmentReason: string | null }, amount: bigint) {
+    const wide = !!folio.adjustmentReason && !!folio.reservationId;
+    if (wide) await tx.$queryRaw`SELECT id FROM folios WHERE reservation_id = ${folio.reservationId}::uuid ORDER BY id FOR UPDATE`;
+    else await tx.$queryRaw`SELECT id FROM folios WHERE id = ${folio.id}::uuid FOR UPDATE`;
+    const got = await tx.payment.aggregate({ where: { ...(wide ? { folio: { reservationId: folio.reservationId } } : { folioId: folio.id }), method: { notIn: NON_CASH_SETTLEMENTS } }, _sum: { amount: true } });
+    const left = got._sum.amount ?? 0n;
+    if (left + amount < 0n) {
+      const fmt = (n: bigint) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      throw new ConflictException(left > 0n ? `Chỉ còn hoàn được ${fmt(left)} đ: ${wide ? 'đặt phòng' : 'folio'} này đã thu ${fmt(left)} đ sau khi trừ các khoản đã huỷ và đã hoàn` : `Không hoàn được: ${wide ? 'đặt phòng' : 'folio'} này chưa thu khoản tiền nào còn hoàn được. Hoàn ở đúng folio đã thu tiền`);
+    }
   }
 
   /**

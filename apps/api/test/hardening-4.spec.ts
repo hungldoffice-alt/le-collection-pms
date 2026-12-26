@@ -68,12 +68,15 @@ describe('Gia cố 9-12', () => {
     const line = (await ctx.http().post(`/api/folios/${folioId}/charges`).send({ department: 'MINIBAR', gross: '50000', description: 'Nước suối' }).expect(201)).body;
     await ctx.http().post(`/api/folio-lines/${line.id}/void`).send({ reason: 'nhầm' }).expect(400);
     await ctx.http().post(`/api/folio-lines/${line.id}/void`).send({ reason: 'Ghi nhầm phòng, khách không dùng' }).expect(201);
+    // hoàn tiền chỉ trong số folio đã thu (chính sách hoàn tiền 26/12/2026), nên thu trước
+    await ctx.http().post(`/api/folios/${folioId}/payments`).send({ method: 'CASH', amount: '50000' }).expect(201);
     await ctx.http().post(`/api/folios/${folioId}/payments`).send({ method: 'CASH', amount: '-20000' }).expect(400);
     const p = (await ctx.http().post(`/api/folios/${folioId}/payments`).send({ method: 'CASH', amount: '-20000', reason: 'Hoàn tiền thừa khi khách đổi hạng phòng' }).expect(201)).body;
     const log = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'folio.refund', entityId: p.id } });
     expect((log.after as { reason?: string }).reason).toBe('Hoàn tiền thừa khi khách đổi hạng phòng');
-    // chuyển khoản hoàn không bắt buộc lý do (đối chiếu sao kê)
-    await ctx.http().post(`/api/folios/${folioId}/payments`).send({ method: 'BANK_TRANSFER', amount: '-1000' }).expect(201);
+    // từ 26/12/2026 hoàn bằng hình thức nào cũng bắt buộc lý do (trước đây chuyển khoản không cần)
+    await ctx.http().post(`/api/folios/${folioId}/payments`).send({ method: 'BANK_TRANSFER', amount: '-1000' }).expect(400);
+    await ctx.http().post(`/api/folios/${folioId}/payments`).send({ method: 'BANK_TRANSFER', amount: '-1000', reason: 'Hoàn phần chuyển khoản thừa' }).expect(201);
   });
 
   it('P10a: ca thu ngân lễ tân: chênh lệch phải ghi lý do, ca đã đóng không sửa được', async () => {
