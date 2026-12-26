@@ -10,7 +10,7 @@ import { remainingOfTx, resolveTaxRuleTx } from '../common/tax-rule';
 
 const FOREIGN_METHODS: PaymentMethod[] = [PaymentMethod.CASH, PaymentMethod.CARD, PaymentMethod.BANK_TRANSFER];
 /** Không phải tiền khách đã trả: không tính vào số được hoàn, và có đường huỷ riêng tự giới hạn theo khoản gốc */
-const NON_CASH_SETTLEMENTS: PaymentMethod[] = [PaymentMethod.CITY_LEDGER, PaymentMethod.GIFT_VOUCHER, PaymentMethod.LOYALTY];
+export const NON_CASH_SETTLEMENTS: PaymentMethod[] = [PaymentMethod.CITY_LEDGER, PaymentMethod.GIFT_VOUCHER, PaymentMethod.LOYALTY];
 /** Tỷ giá thanh toán của ngân hàng chỉ được lệch tối đa 5% so với tỷ giá ngày (chặn nhập nhầm số) */
 const SETTLE_RATE_MAX_DEVIATION = new Prisma.Decimal('0.05');
 /** Chênh lệch tỷ giá tối đa được khép tự động trên một folio (VND); lớn hơn là sai sót cần kế toán xem */

@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-136',
+    date: '2026-12-26',
+    title: 'Cảnh báo hoàn tiền theo số tiền (đang tắt, quản trị đặt mức)',
+    prs: '[136]',
+    items: [
+      { kind: 'Mới', text: 'Trang Cảnh báo bất thường có thêm mức cảnh báo hoàn tiền cho từng cơ sở: một khoản hoàn từ bao nhiêu, và tổng hoàn của một người trong ca từ bao nhiêu. Hiện mọi cơ sở đều tắt; chỉ khi quản trị hệ thống nhập số thì cơ sở đó mới có cảnh báo.', roles: [MG] },
+      { kind: 'Lưu ý', text: 'Đây chỉ là cảnh báo sau khi đã hoàn, không chặn và không cần người thứ hai duyệt. Không tính huỷ phiếu thu ghi nhầm, công nợ, phiếu quà tặng và điểm thưởng.', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-26-135',
     date: '2026-12-26',
     title: 'Nhắc mở ca khi thu tiền mặt, báo cáo tiền mặt thu ngoài ca',

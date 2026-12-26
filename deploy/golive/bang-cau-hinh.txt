@@ -11,6 +11,7 @@ rooms
 room_relationships
 room_locks
 housekeeping_settings
+refund_alert_settings
 hk_credit_weights
 # --- kênh, giá
 booking_sources
