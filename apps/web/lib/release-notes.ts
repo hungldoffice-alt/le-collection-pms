@@ -39,6 +39,17 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: '2026-12-26-133',
+    date: '2026-12-26',
+    title: 'Quyền riêng để đánh "không đến", báo cáo sáng về phí không đến',
+    prs: '[133]',
+    items: [
+      { kind: 'Mới', text: 'Có thêm quyền "Đánh không đến từng đặt phòng, không kèm quyền huỷ". Quản trị cấp quyền này trên màn hình Chức danh cho người trực đêm cần đánh không đến mà không nên được huỷ đặt phòng. Chưa chức danh nào được cấp sẵn; ai đang có quyền huỷ thì vẫn đánh không đến như trước.', roles: ['MANAGER', 'FRONT_OFFICE'] },
+      { kind: 'Mới', text: 'Báo cáo mới ở Báo cáo, nhóm Lễ tân: "Không đến: phí đã thu và chưa thu". Mỗi sáng xem được đặt phòng nào bị đánh không đến, ai đánh, đánh từng đặt phòng hay khi chốt ngày, tiền cọc đã nhận và phí đã ghi. Đặt phòng chốt ngày không thu phí (vì không có cọc) hiện rõ "Chưa thu phí" để quản lý quyết có thu hay không.', roles: ['MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT'] },
+      { kind: 'Lưu ý', text: 'Quy tắc chốt ngày không đổi: đặt phòng có cọc thì thu phí không đến theo chính sách, không có cọc thì không thu. Báo cáo chỉ để xem, không tự thu và không truy thu đặt phòng cũ.', roles: ['MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT'] },
+    ],
+  },
+  {
     id: '2026-12-26-132',
     date: '2026-12-26',
     title: 'Menu chỉ còn những trang bạn mở được',

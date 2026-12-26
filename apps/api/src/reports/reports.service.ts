@@ -65,6 +65,7 @@ export class ReportsService {
       { key: 'departed-open', group: 'Số dư', title: 'Khách đã đi còn số dư', description: 'Đặt phòng đã trả phòng nhưng folio chưa về 0 (còn nợ hoặc còn thừa tiền phải hoàn).', roles: FRONT, params: ['property'], needsProperty: true, run: (c) => this.departedOpen(c) },
       { key: 'guest-ledger', group: 'Số dư', title: 'Cân đối sổ khách theo ngày', description: 'Mỗi ngày kinh doanh: số dư đầu, phát sinh, đã thu, số dư cuối của toàn bộ folio tại cơ sở. Số dư cuối âm là tiền khách trả trước.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => this.guestLedger(c) },
       { key: 'no-show-cancel', group: 'Lễ tân', title: 'Không đến và huỷ', description: 'Đặt phòng huỷ hoặc không đến có ngày đến trong kỳ, kèm lý do.', roles: [...FRONT, Role.SALES], params: ['property', 'range'], needsProperty: true, run: (c) => this.noShowCancel(c) },
+      { key: 'no-show-fees', group: 'Lễ tân', title: 'Không đến: phí đã thu và chưa thu', description: 'Đặt phòng không đến có ngày đến trong kỳ: ai đánh, đánh từng đặt phòng hay khi chốt ngày, tiền cọc đang giữ, phí không đến đã ghi. Xem mỗi sáng để quyết có thu phí các đặt phòng chốt ngày không thu (không có cọc).', roles: FRONT, params: ['property', 'range'], needsProperty: true, run: (c) => this.noShowFees(c) },
       { key: 'daily-revenue', group: 'Doanh thu', title: 'Doanh thu theo ngày và bộ phận', description: 'Phát sinh trên folio theo ngày kinh doanh: doanh thu thuần, phí phục vụ, thuế TTĐB, phí thu hộ, VAT.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => this.revenue(c) },
       { key: 'payments', group: 'Thu ngân', title: 'Thu tiền theo hình thức và người thu', description: 'Tổng thu (và hoàn) theo ngày, hình thức thanh toán, người thu.', roles: CASH, params: ['property', 'range'], needsProperty: true, run: (c) => this.payments(c) },
       { key: 'ar-aging', group: 'Công nợ', title: 'Tuổi nợ phải thu theo đối tác', description: 'Hoá đơn công nợ còn mở theo số ngày quá hạn.', roles: FIN, params: ['property', 'asOf'], needsProperty: false, run: (c) => this.aging(c) },
@@ -293,6 +294,48 @@ export class ReportsService {
       departed: { count: departed.length, balance: departedBal, owing: sum(departed.filter((x) => x.balance > 0n), (x) => x.balance), refund: -sum(departed.filter((x) => x.balance < 0n), (x) => x.balance) },
       ar,
       ledger: { ...led, other: led.closing - (inHouse + departedBal - depositHeld) },
+    };
+  }
+
+  /**
+   * Báo cáo sáng về khách không đến (chủ dự án duyệt 26/12/2026): chốt ngày hàng loạt vẫn không thu phí khi đặt phòng không có cọc,
+   * nên quản lý cần một danh sách để xem lại. Báo cáo chỉ đọc, không tự thu và không truy thu.
+   */
+  private async noShowFees(c: Ctx) {
+    const rs = await this.prisma.reservation.findMany({
+      where: { propertyId: c.pid!, status: ReservationStatus.NO_SHOW, checkIn: { gte: toDbDate(c.from), lte: toDbDate(c.to) } },
+      include: { guest: { select: { fullName: true } }, agent: { select: { name: true } }, rooms: { select: { ratePerNight: true } }, folios: { select: { id: true } } },
+      orderBy: [{ checkIn: 'asc' }, { code: 'asc' }],
+    });
+    const folioIds = rs.flatMap((r) => r.folios.map((f) => f.id));
+    const [fees, deposits, logs] = await Promise.all([
+      folioIds.length ? this.prisma.folioLine.groupBy({ by: ['folioId'], where: { folioId: { in: folioIds }, department: 'CANCEL_FEE' }, _sum: { gross: true } }) : [],
+      folioIds.length ? this.prisma.payment.groupBy({ by: ['folioId'], where: { folioId: { in: folioIds }, isDeposit: true }, _sum: { amount: true } }) : [],
+      rs.length ? this.prisma.auditLog.findMany({ where: { action: 'reservation.no_show', entity: 'reservation', entityId: { in: rs.map((r) => r.id) } }, select: { entityId: true, actor: true, after: true }, orderBy: { id: 'asc' } }) : [],
+    ]);
+    const feeOf = new Map(fees.map((x) => [x.folioId, x._sum.gross ?? 0n]));
+    const depOf = new Map(deposits.map((x) => [x.folioId, x._sum.amount ?? 0n]));
+    const logOf = new Map(logs.map((l) => [l.entityId!, l]));
+    const rows = rs.map((r) => {
+      const log = logOf.get(r.id);
+      const bulk = !!(log?.after as { nightAuditId?: string } | null)?.nightAuditId;
+      const fee = sum(r.folios, (f) => feeOf.get(f.id) ?? 0n);
+      return {
+        code: r.code, guest: r.guest.fullName, checkIn: fromDbDate(r.checkIn), rooms: r.rooms.length, source: r.agent?.name ?? r.channel,
+        firstNight: sum(r.rooms, (x) => x.ratePerNight), deposit: sum(r.folios, (f) => depOf.get(f.id) ?? 0n), fee,
+        how: log ? (bulk ? 'Khi chốt ngày' : 'Từng đặt phòng') : '', by: log?.actor ?? r.cancelledBy ?? '', note: fee > 0n ? 'Đã ghi phí' : 'Chưa thu phí',
+      };
+    });
+    const unpaid = rows.filter((r) => r.fee === 0n);
+    return {
+      columns: [
+        { key: 'code', label: 'Mã đặt phòng' }, { key: 'guest', label: 'Khách' }, { key: 'checkIn', label: 'Ngày đến', type: 'date' as const }, { key: 'rooms', label: 'Phòng', type: 'int' as const },
+        { key: 'source', label: 'Nguồn' }, { key: 'firstNight', label: 'Tiền phòng đêm đầu', type: 'money' as const }, { key: 'deposit', label: 'Tiền cọc đã nhận', type: 'money' as const },
+        { key: 'fee', label: 'Phí không đến đã ghi', type: 'money' as const }, { key: 'how', label: 'Cách đánh' }, { key: 'by', label: 'Người đánh' }, { key: 'note', label: 'Tình trạng phí' },
+      ],
+      rows,
+      totals: { code: `${rows.length} đặt phòng`, rooms: rows.reduce((a, r) => a + r.rooms, 0), firstNight: sum(rows, (r) => r.firstNight), deposit: sum(rows, (r) => r.deposit), fee: sum(rows, (r) => r.fee) },
+      subtitle: `${unpaid.length} đặt phòng chưa thu phí (tiền phòng đêm đầu ${sum(unpaid, (r) => r.firstNight).toLocaleString('vi-VN')} ₫), ${rows.length - unpaid.length} đã ghi phí`,
     };
   }
 

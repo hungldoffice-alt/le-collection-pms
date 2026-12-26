@@ -142,7 +142,8 @@ export class ReservationsController {
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/no-show')
-  @Perm('FO.RES.CANCEL')
+  // Người có quyền huỷ vẫn đánh không đến như trước; quyền riêng FO.RES.NOSHOW cho người chỉ được đánh không đến
+  @Perm('FO.RES.CANCEL|FO.RES.NOSHOW')
   noShow(@Param('id', ParseUUIDPipe) id: string, @Body() dto: NoShowDto, @CurrentUser() u?: AuthUser) {
     return this.desk.noShow(id, dto.reason, u?.username, { feeAmount: dto.feeAmount, user: u, forceMajeureEventId: dto.forceMajeureEventId });
   }
