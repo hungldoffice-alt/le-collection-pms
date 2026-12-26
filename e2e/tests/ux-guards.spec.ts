@@ -360,7 +360,7 @@ test.describe('Nút đầu trang trên điện thoại, thẻ Kế toán, thẻ 
       for (const name of ['Nhập kho', 'Xuất dùng', 'Chuyển kho', 'Kiểm kê']) await expect(main.getByRole('button', { name, exact: true }).filter({ visible: true }), name).toHaveCount(1);
     });
 
-    test('Kế toán: thẻ Sổ cái và thẻ Thuế GTGT không tràn ngang', async ({ page }) => {
+    test('Kế toán: thẻ Sổ cái và thẻ Thuế GTGT không tràn ngang; thẻ Công nợ, hai nút đổi cách xem cao đủ 44px', async ({ page }) => {
       await page.goto('/accounting?tab=ledger&account=331');
       const pick = page.getByRole('combobox', { name: 'Tài khoản' });
       await expect(pick).toBeVisible();
@@ -370,6 +370,15 @@ test.describe('Nút đầu trang trên điện thoại, thẻ Kế toán, thẻ 
       await page.goto('/accounting?tab=vat');
       await expect(page.getByRole('link', { name: 'CSV nhập HTKK' })).toBeVisible();
       expect(await width(page), 'thẻ Thuế GTGT tràn ngang').toBeLessThanOrEqual(390);
+      // thẻ Công nợ: Tổng hợp, Tuổi nợ từng là hai chữ cao 19px đứng cạnh hàng chip tài khoản
+      await page.goto('/accounting?tab=partners&account=331');
+      for (const name of ['Tổng hợp', 'Tuổi nợ']) {
+        const el = page.locator('main').getByRole('link', { name, exact: true });
+        await expect(el).toBeVisible();
+        expect((await el.boundingBox())!.height, `thẻ Công nợ: "${name}" thấp hơn 44px`).toBeGreaterThanOrEqual(43.5);
+      }
+      await expect(page.locator('main').getByRole('link', { name: 'Tổng hợp', exact: true })).toHaveAttribute('aria-current', 'page');
+      expect(await width(page), 'thẻ Công nợ tràn ngang').toBeLessThanOrEqual(390);
     });
   });
 });

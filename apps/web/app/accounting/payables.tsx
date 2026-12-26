@@ -24,8 +24,9 @@ export async function Partners(p: { from: string; to: string; pid: string; accou
     <div className="flex flex-wrap items-center gap-2 text-sm">
       {ACCOUNTS.map(([a, label]) => <Link key={a} href={p.link({ account: a, view: p.view })} className={cn('rounded-full border px-3 py-1 text-xs', a === p.account ? 'border-brand bg-brand text-brand-fg' : 'border-border')} title={label}>{a} {label}</Link>)}
       <span className="mx-1 text-muted-foreground">|</span>
-      <Link href={p.link({ account: p.account, view: 'summary' })} className={cn('text-xs', p.view !== 'aging' ? 'font-semibold' : 'text-muted-foreground')}>Tổng hợp</Link>
-      {(p.account === '131' || p.account === '331') && <Link href={p.link({ account: p.account, view: 'aging' })} className={cn('text-xs', p.view === 'aging' ? 'font-semibold' : 'text-muted-foreground')}>Tuổi nợ</Link>}
+      {/* Hai nút đổi cách xem cùng kiểu chip với hàng tài khoản: trên màn hình cảm ứng cao 44px (trước là chữ 19px, khó bấm) */}
+      <Link href={p.link({ account: p.account, view: 'summary' })} aria-current={p.view !== 'aging' ? 'page' : undefined} className={cn('rounded-full border px-3 py-1 text-xs', p.view !== 'aging' ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>Tổng hợp</Link>
+      {(p.account === '131' || p.account === '331') && <Link href={p.link({ account: p.account, view: 'aging' })} aria-current={p.view === 'aging' ? 'page' : undefined} className={cn('rounded-full border px-3 py-1 text-xs', p.view === 'aging' ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>Tuổi nợ</Link>}
     </div>
   );
   let body: React.ReactNode;

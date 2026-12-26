@@ -34,7 +34,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'Thay đổi', text: 'Trên điện thoại, các nút và link ở đầu trang nay hiện ngay dưới tên trang. Trước đây nhiều trang chỉ hiện các nút này trên máy tính, ví dụ Cấp tài khoản, Ghi tăng tài sản, Lập hồ sơ sự cố, Huỷ phiếu ở phiếu kho, Sửa hồ sơ ở hồ sơ khách.' },
       { kind: 'Thay đổi', text: 'Kho trên điện thoại: thêm nút Chuyển kho và Kiểm kê ngay dưới hàng thẻ. Xuất dùng và Nhập kho vẫn ở thanh dưới đáy màn hình.', roles: [ST, MG] },
       { kind: 'Thay đổi', text: 'Kế toán, thẻ Mua vào: bảng hoá đơn rộng hết trang, thấy ngay cột thanh toán và nút Huỷ, không phải kéo ngang. Bấm Nhập hoá đơn để mở form ở ngăn bên; ghi sổ xong ngăn vẫn mở để nhập hoá đơn kế tiếp. Thêm nhà cung cấp cũng mở ở ngăn bên.', roles: [AC, MG] },
-      { kind: 'Thay đổi', text: 'Kế toán trên điện thoại: thẻ Sổ cái và thẻ Thuế GTGT không còn tràn ngang màn hình.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Kế toán trên điện thoại: thẻ Sổ cái và thẻ Thuế GTGT không còn tràn ngang màn hình. Ở thẻ Công nợ, hai nút Tổng hợp và Tuổi nợ to hơn, dễ bấm.', roles: [AC, MG] },
     ],
   },
   {
