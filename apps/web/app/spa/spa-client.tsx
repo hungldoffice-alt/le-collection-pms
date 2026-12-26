@@ -58,6 +58,7 @@ export function SpaBoard({ propertyId, date, today, day, inHouse }: { propertyId
       <PageHeader
         title="Lịch spa"
         description={`${live.length} lịch hẹn, đã xong ${day.summary.completed}, doanh thu ${vnd(day.summary.revenue)} ₫`}
+        actionsFrom="sm"
         actions={<>{nav}{canBook && <button className={primary} onClick={() => setBooking({})}><Plus className="size-4" aria-hidden />Đặt lịch</button>}</>}
       />
       <div className="sm:hidden">{nav}</div>

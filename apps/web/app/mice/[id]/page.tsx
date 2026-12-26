@@ -55,7 +55,8 @@ export default async function EventPage(props: { params: Promise<{ id: string }>
         actions={
           <>
             <PrintPreviewButton className={buttonVariants({ variant: 'outline' })} doc={{ title: `BEO ${e.code}`, href: `/mice/${e.id}/beo` }}><Printer />Xem BEO</PrintPreviewButton>
-            {canEdit && <StatusActions id={e.id} next={next} />}
+            {/* điện thoại: các nút chuyển trạng thái nằm ở thanh dưới đáy màn hình */}
+            {canEdit && <div className="hidden sm:contents"><StatusActions id={e.id} next={next} /></div>}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" aria-label="Việc khác của sự kiện" className={cn(buttonVariants({ variant: 'outline' }), 'px-3')}><MoreHorizontal /></button>

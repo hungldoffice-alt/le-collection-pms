@@ -89,7 +89,7 @@ export async function VatReturn({ period, link, canFile, isAdmin }: { period: st
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
       <div className="space-y-3">
-        <FilterForm className="flex items-center gap-2 text-sm">
+        <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
           <input type="hidden" name="tab" value="vat" />
           <label className="text-muted-foreground">Kỳ khai</label>
           <input name="period" defaultValue={period} className={cn(ui.input, "w-32 font-mono")} placeholder="2026-12" />

@@ -28,6 +28,7 @@ export default async function BreakfastPage(props0: { searchParams: Promise<{ pr
       <PageHeader
         title="Soát ăn sáng"
         description={`Sáng ${dmy(date)}, ${list.totals.rooms} phòng, ${list.totals.entitled ? `đã phục vụ ${Math.max(0, list.totals.served - list.totals.extra)} trên ${list.totals.entitled} suất có sẵn` : 'không phòng nào kèm ăn sáng'}${list.totals.extra ? `, ${list.totals.extra} suất tính thêm tiền` : ''}`}
+        actionsFrom="sm"
         actions={<Link className={ui.ghost} href={other}>{date === bd ? 'Xem sáng hôm qua' : 'Về sáng nay'}</Link>}
       />
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/breakfast?property=${id}`} />

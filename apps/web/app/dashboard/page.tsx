@@ -38,6 +38,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ pro
       <PageHeader
         title="Báo cáo tổng quan"
         description={d ? `${d.name} · ngày kinh doanh ${dmy(d.businessDate)} · ${d.rooms} phòng đang bán` : 'Công suất, doanh thu phòng và nguồn khách'}
+        actionsFrom="sm"
         actions={<Link href={`/tape-chart?property=${pid}`} className={buttonVariants({ variant: 'outline' })}><CalendarRange className="size-4" />Lịch phòng</Link>}
       />
       <PropertyChips items={properties} active={pid} href={(id) => href({ property: id })} />

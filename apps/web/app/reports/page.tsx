@@ -57,7 +57,7 @@ export default async function ReportsPage(props0: { searchParams: Promise<SP> })
   return (
     <div className="space-y-4">
       <div className="print:hidden">
-        <PageHeader title="Trung tâm báo cáo" description="Chọn báo cáo, đặt cơ sở và ngày, rồi in (lưu PDF) hoặc tải Excel. Mỗi người chỉ thấy báo cáo theo quyền của mình." actions={<Link href={`/reports/schedules${def ? `?${qs({ key: def.key, propertyId: pid })}` : ''}`} className={buttonVariants({ variant: 'outline', className: 'h-11' })}>Gửi định kỳ qua email</Link>} />
+        <PageHeader title="Trung tâm báo cáo" description="Chọn báo cáo, đặt cơ sở và ngày, rồi in (lưu PDF) hoặc tải Excel. Mỗi người chỉ thấy báo cáo theo quyền của mình." actionsFrom="sm" actions={<Link href={`/reports/schedules${def ? `?${qs({ key: def.key, propertyId: pid })}` : ''}`} className={buttonVariants({ variant: 'outline', className: 'h-11' })}>Gửi định kỳ qua email</Link>} />
         <Link href={`/reports/schedules${def ? `?${qs({ key: def.key, propertyId: pid })}` : ''}`} className={cn(ui.link, '-ml-2 sm:hidden')}>Gửi định kỳ qua email</Link>
       </div>
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr] print:block">

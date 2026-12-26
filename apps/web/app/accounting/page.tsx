@@ -109,7 +109,7 @@ async function Ledger({ qs, account, link, csv }: { qs: string; account: string;
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {quick.map((a) => <Link key={a} href={link(a)} className={cn('inline-flex min-h-11 items-center rounded-full border px-3 text-sm tabular-nums', a === account ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{a}</Link>)}
-        <FilterForm className="flex gap-1"><select aria-label="Tài khoản" name="account" defaultValue={account} className="h-11 rounded-md border border-border px-2 text-sm">{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select><input type="hidden" name="tab" value="ledger" /></FilterForm>
+        <FilterForm className="flex min-w-0 max-w-full gap-1"><select aria-label="Tài khoản" name="account" defaultValue={account} className="h-11 min-w-0 max-w-full rounded-md border border-border px-2 text-sm">{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select><input type="hidden" name="tab" value="ledger" /></FilterForm>
         <ExportButtons className="ml-auto" href={csv} csv csvLabel="CSV (MISA)" />
       </div>
       <h2 className="font-medium">{account.startsWith('111') ? 'Sổ quỹ tiền mặt / ' : ''}Sổ cái TK {b.account.code} – {b.account.name}</h2>

@@ -44,8 +44,7 @@ export function PurchaseInvoiceForm({ suppliers, accounts, props, defaultPropert
   const calc = f.net && f.vatRateBp !== '' ? (BigInt(f.net) * BigInt(f.vatRateBp) + 5000n) / 10000n : 0n;
   const vat = f.vat ? BigInt(f.vat) : calc;
   return (
-    <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
-      <div className="font-medium">Nhập hoá đơn mua vào</div>
+    <div className="space-y-2 text-sm">
       <select aria-label="Nhà cung cấp" className={input} value={f.supplierId} onChange={set('supplierId')}><option value="">Chọn nhà cung cấp</option>{suppliers.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select>
       <div className="grid grid-cols-3 gap-2 text-xs">
         <label>Ký hiệu<input className={input} placeholder="1C25TAA" value={f.serial} onChange={set('serial')} /></label>
@@ -119,8 +118,7 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
   };
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: k === 'code' ? e.target.value.toUpperCase() : e.target.value });
   return (
-    <div className={cn('space-y-2 text-sm', !supplier && 'rounded-lg border border-border p-3')}>
-      {!supplier && <div className="font-medium">Thêm nhà cung cấp</div>}
+    <div className="space-y-2 text-sm">
       <div className="grid grid-cols-2 gap-2 text-xs">
         {!supplier && <label>Mã<input className={input} value={f.code} onChange={set('code')} /></label>}
         <label className={supplier ? 'col-span-2' : ''}>Tên<input className={input} value={f.name} onChange={set('name')} /></label>
