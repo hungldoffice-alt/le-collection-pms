@@ -32,6 +32,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     prs: '[146]',
     items: [
       { kind: 'Thay đổi', text: 'Trang Le Lodge trên lecollection.vn bỏ khối "Sắp ra mắt", hiện ảnh thật, 5 hạng phòng (Superior Double, Deluxe Family, 2 Bedroom Sea Apartment, Garden View Safari Tent, Sea View Safari Tent), số khách tối đa, giá từ và nút Chọn ngày & đặt. Đủ tiếng Việt, Anh, Hàn, Trung.', roles: [FO, SA, MG] },
+      { kind: 'Thay đổi', text: 'Mục Điểm nổi bật của mọi cơ sở trên website hiện lại đủ chữ tiếng Việt, Anh, Hàn. Trước đây có lúc chỉ còn biểu tượng.', roles: [SA, MG] },
       { kind: 'Lưu ý', text: 'Giá "từ" trên website là giá tham khảo lấy từ OnePMS, đã gồm bữa sáng. Đổi giá, ảnh hoặc mô tả ở Kinh doanh, mục Website (nội dung).', roles: [SA, MG] },
     ],
   },

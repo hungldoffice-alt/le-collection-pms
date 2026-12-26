@@ -39,7 +39,36 @@ const ROOMS: { slug: string; name: string; price: number; order: number; guests:
     summary: { vi: 'Lều safari nhìn thẳng ra biển: 1 giường đôi, 2 giường đơn, 1 giường tầng, hiên gỗ và bếp nhỏ.', en: 'A safari tent facing the sea: 1 double, 2 single and 1 bunk bed, with a deck and kitchenette.', ko: '바다를 마주한 사파리 텐트. 더블 1개, 싱글 2개, 2층 침대 1개, 데크와 간이 주방.', zh: '面朝大海的野奢帐篷：1 张双人床、2 张单人床、1 张上下铺，带露台和小厨房。' } },
 ]
 
+/**
+ * Lệnh seed bản cũ ghi mảng không kèm id nên "Điểm nổi bật" chỉ còn chữ tiếng Trung, tiếng Việt, Anh, Hàn hiện ô trống.
+ * Điền lại chữ mặc định cho đúng những dòng còn nguyên chữ tiếng Trung mặc định và đang thiếu ngôn ngữ đó.
+ */
+const LOST_HIGHLIGHTS: (L & { property: string })[] = [
+  { property: 'le-boutique', vi: 'Superior · Deluxe · Family', en: 'Superior · Deluxe · Family', ko: 'Superior · Deluxe · Family', zh: 'Superior · Deluxe · Family' },
+  { property: 'le-boutique', vi: 'Bãi Trường', en: 'Bai Truong', ko: '바이쯔엉', zh: '长滩' },
+  { property: 'le-boutique', vi: 'Xác nhận VietQR', en: 'VietQR confirmation', ko: 'VietQR 확정', zh: 'VietQR 确认' },
+  { property: 'le-garden', vi: 'Khuôn viên vườn xanh', en: 'Green gardens', ko: '푸른 정원', zh: '绿意花园' },
+  { property: 'le-garden', vi: 'Hồ bơi ngoài trời', en: 'Outdoor pool', ko: '야외 수영장', zh: '户外泳池' },
+  { property: 'le-garden', vi: 'Phòng gia đình 2–3 PN', en: '2–3 bedroom family units', ko: '2–3베드룸 패밀리', zh: '2–3 卧家庭房' },
+  { property: 'villa-jardin', vi: 'Nguyên căn hoặc theo phòng', en: 'Whole villa or by room', ko: '빌라 전체 또는 객실', zh: '整栋或按房间' },
+  { property: 'villa-jardin', vi: 'Hồ bơi biệt thự', en: 'Villa pool', ko: '빌라 수영장', zh: '别墅泳池' },
+  { property: 'villa-jardin', vi: 'Bếp & bàn ăn chung', en: 'Kitchen & dining', ko: '주방 & 다이닝', zh: '厨房与餐厅' },
+  { property: 'le-harmony', vi: "Prélude · Andante · L'Accord", en: "Prélude · Andante · L'Accord", ko: "Prélude · Andante · L'Accord", zh: "Prélude · Andante · L'Accord" },
+  { property: 'le-harmony', vi: '60 · 75 · 90 phút', en: '60 · 75 · 90 min', ko: '60 · 75 · 90분', zh: '60 · 75 · 90 分钟' },
+  { property: 'le-harmony', vi: 'Giảm 20% cho khách lưu trú', en: '20% off for staying guests', ko: '투숙객 20% 할인', zh: '住客八折' },
+]
+
 export async function up({ db }: MigrateUpArgs): Promise<void> {
+  for (const h of LOST_HIGHLIGHTS) {
+    for (const l of ['vi', 'en', 'ko'] as const) {
+      await db.execute(sql`INSERT INTO "site"."properties_highlights_locales" ("text", "_locale", "_parent_id")
+        SELECT ${h[l]}, ${l}, z."_parent_id" FROM "site"."properties_highlights_locales" z
+        JOIN "site"."properties_highlights" row ON row."id" = z."_parent_id" JOIN "site"."properties" p ON p."id" = row."_parent_id"
+        WHERE p."slug" = ${h.property} AND z."_locale" = 'zh' AND z."text" = ${h.zh}
+          AND NOT EXISTS (SELECT 1 FROM "site"."properties_highlights_locales" x WHERE x."_parent_id" = z."_parent_id" AND x."_locale" = ${l})`)
+    }
+  }
+
   const found = await db.execute(sql`SELECT "id" FROM "site"."properties" WHERE "slug" = 'le-lodge'`)
   const id = found.rows[0]?.id as number | undefined
   if (!id) return
