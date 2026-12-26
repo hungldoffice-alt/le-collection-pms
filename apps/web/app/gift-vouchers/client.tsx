@@ -10,6 +10,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { lookupVoucher, reinstateVoucher, sellVoucher, voidVoucher } from './actions';
 import { dmy, SALE_METHODS, STATUS_VI } from './labels';
+import { CashShiftHint } from '@/components/pms/cash-shift-hint';
 
 const Err = ({ msg }: { msg?: string }) => (msg ? <p className="text-sm text-destructive">{msg}</p> : null);
 
@@ -53,6 +54,7 @@ export function SellForm({ propertyId, outlets }: { propertyId: string; outlets:
         <label className="flex flex-col gap-1 text-sm">Thu bằng<select className={ui.input} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>{SALE_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <label className="flex flex-col gap-1 text-sm">Mã giao dịch<input className={ui.input} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} disabled={f.method === 'CASH'} /></label>
       </div>
+      <CashShiftHint cash={f.method === 'CASH'} propertyId={propertyId} />
       {others.length > 0 && (
         <fieldset className="space-y-1 text-sm">
           <legend>Dùng được tại</legend>
