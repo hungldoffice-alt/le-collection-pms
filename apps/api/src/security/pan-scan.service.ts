@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { isPan } from '@lc/shared';
+import { isPan, splitRecordIds } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -40,9 +40,13 @@ export class PanScanService {
       const expr = t.expr ?? `"${t.column}"::text`;
       // tên bảng / cột lấy từ danh sách cố định ở trên, không từ người dùng
       const rows = await this.prisma.$queryRawUnsafe<{ id: string; v: string }[]>(`SELECT id::text AS id, ${expr} AS v FROM "${t.table}" WHERE ${expr} ~ '[0-9]([ -]?[0-9]){12,18}' LIMIT 5000`);
-      for (const r of rows) for (const m of r.v.match(CAND) ?? []) {
-        const d = m.replace(/[ -]/g, '');
-        if (isPan(d)) findings.push({ table: t.table, column: t.column, id: r.id, last4: d.slice(-4) });
+      // mã bản ghi (UUID) trong nhật ký / dữ liệu thô không phải số thẻ: chỉ dò phần văn bản ngoài mã, giống bộ lọc lúc ghi
+      for (const r of rows) for (const [i, part] of splitRecordIds(r.v).entries()) {
+        if (i % 2) continue;
+        for (const m of part.match(CAND) ?? []) {
+          const d = m.replace(/[ -]/g, '');
+          if (isPan(d)) findings.push({ table: t.table, column: t.column, id: r.id, last4: d.slice(-4) });
+        }
       }
     }
     await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, action: 'security.pan_scan', entity: 'database', after: { scanned: scanned.length, findings: findings.length } }));

@@ -3,6 +3,7 @@ import { matchStatement } from '../src/finance/bank-recon';
 import { monthlyDates, project, rentAt, weekStart } from '../src/finance/cash-forecast';
 import { isExport } from '../src/auth/auth.guard';
 import { base32Encode, hotp, stepOf, verifyTotp } from '../src/auth/totp';
+import { AuditService } from '../src/common/audit.service';
 import { client, login, makeApp, room, window } from './helpers';
 
 /** Gia cố đợt 17 (Phase 61–64): đối soát ngân hàng, dữ liệu thẻ, dòng tiền 13 tuần, 2 lớp + mạng nội bộ */
@@ -79,9 +80,20 @@ describe('Gia cố đợt 17', () => {
     const logs = await ctx.prisma.auditLog.findMany({ where: { OR: [{ entityId: res.id }, { entityId: p.id }, { entityId: folio.id }] } });
     expect(JSON.stringify(logs)).not.toMatch(/5555555555554444|4111 1111 1111 1111|"cvv"/);
     await fo.get('/api/guests?q=4111111111111111').expect(400);
+    // Mã bản ghi (UUID) có dãy số trùng đầu số thẻ và đúng Luhn không phải số thẻ: không che, không từ chối.
+    // Trước đây khoảng 1 trên 4.750 mã bị che thành "•••• 3292…" rồi API báo "must be a UUID" (test và thao tác thật lỗi ngẫu nhiên).
+    const riskyId = '779a487b-6ed3-4933-8757-003292bdf0ef';
+    expect((await ctx.http().post('/api/properties/LE_GARDEN/qa/audits').send({ templateId: riskyId }).expect(404)).body.message).toBe('Bộ tiêu chuẩn không còn dùng');
+    await fo.get(`/api/guests?q=${riskyId}`).expect(200);
+    await fo.post(`/api/folios/${folio.id}/payments`).send({ method: 'CARD', amount: '100000', reference: `POS ${riskyId}` }).expect(201);
+    const p2 = await ctx.prisma.payment.findFirstOrThrow({ where: { folioId: folio.id, reference: `POS ${riskyId}` } });
+    await ctx.prisma.$transaction((tx) => ctx.app.get(AuditService).log(tx, { actor: 'h17.fo', action: 'test.record_id_kept', entity: 'payment', entityId: p2.id, after: { templateId: riskyId, note: 'thẻ 4111 1111 1111 1111' } }));
+    expect((await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'test.record_id_kept' } })).after).toEqual({ templateId: riskyId, note: 'thẻ •••• 1111' });
     const scan = (await ctx.http().get('/api/security/pan-scan').expect(200)).body;
     expect(scan.scanned).toContain('payments.reference');
     expect(scan.findings.filter((f: { id: string }) => f.id === p.id)).toHaveLength(0);
+    // việc quét CSDL cũng không coi mã bản ghi (trong tham chiếu thanh toán, trong nhật ký) là số thẻ
+    expect(scan.findings.filter((f: { id: string; last4: string }) => f.id === p2.id || f.last4 === '3292')).toHaveLength(0);
     await fo.get('/api/security/pan-scan').expect(403);
   });
 
