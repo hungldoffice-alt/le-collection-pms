@@ -73,11 +73,11 @@ function StayCard({ stay, sel, toggle }: { stay: ResidenceStay; sel: Set<string>
         <OccupantEditor form={form} onDone={() => setForm(null)} />
       ) : (
         stay.occupants.length > 0 && (
-          <table className="mt-2 w-full text-sm">
+          <div className="overflow-x-auto mt-2"><table className="w-full text-sm">
             <tbody>
               {stay.occupants.map((o) => <OccupantRow key={o.id} o={o} checked={sel.has(o.id)} toggle={() => toggle(o.id)} />)}
             </tbody>
-          </table>
+          </table></div>
         )
       )}
     </div>

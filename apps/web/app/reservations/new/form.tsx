@@ -403,7 +403,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             {avail && avail.roomTypes.length === 0 && <p className="py-4 text-sm text-muted-foreground">Cơ sở chưa có hạng phòng nào.</p>}
           </div>
           <details className="rounded-lg border p-2 text-sm" open={!!fx.currency}>
-            <summary className="flex min-h-9 cursor-pointer items-center text-xs text-muted-foreground">Đặt phòng bằng ngoại tệ (OTA báo giá USD…)</summary>
+            <summary className="flex min-h-11 cursor-pointer items-center text-xs text-muted-foreground">Đặt phòng bằng ngoại tệ (OTA báo giá USD…)</summary>
             <div className="mt-2 grid gap-2 sm:grid-cols-3">
               <label className={label}>Tiền tệ gốc
                 <select className={ui.input} value={fx.currency} onChange={(e) => setFx({ ...fx, currency: e.target.value })}>

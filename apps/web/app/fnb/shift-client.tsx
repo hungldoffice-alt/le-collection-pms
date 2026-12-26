@@ -94,7 +94,7 @@ export function ShiftBar({ propertyId, outletId, shift, handover = [] }: { prope
                       <span><span className={cn('text-xs font-medium', h.priority === 'URGENT' ? 'text-destructive' : 'text-warning')}>{h.priorityLabel}</span> · <span className="text-xs text-muted-foreground">{h.categoryLabel}{h.roomNumber ? ` · phòng ${h.roomNumber}` : ''} · {h.createdBy}</span><span className="block">{h.title}</span>{h.body && <span className="block text-xs text-muted-foreground">{h.body}</span>}</span>
                     </label>
                   ))}
-                  <a className="text-xs underline" href="/shift-log">Mở sổ giao ca</a>
+                  <a className={`${ui.link} -ml-2`} href="/shift-log">Mở sổ giao ca</a>
                 </fieldset>
               )}
               <label className="text-xs text-muted-foreground">Tiền đầu ca<input className={ui.input} inputMode="numeric" value={amount} onChange={(e) => setAmount(digits(e.target.value))} /></label>

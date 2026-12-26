@@ -36,7 +36,7 @@ export default async function TaxRulesPage() {
       <section className="space-y-2">
         <h2 className="font-medium">Quy tắc đang có</h2>
         {rules.length === 0 ? <p className={ui.empty}>Chưa có quy tắc nào: mọi bộ phận tính như mặc định.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bộ phận</th><th>Áp cho</th><th>Hiệu lực từ</th><th>Cách tính</th><th className="text-right">Dòng đã dùng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {rules.map((r) => (
@@ -50,7 +50,7 @@ export default async function TaxRulesPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
       <section className="space-y-2">

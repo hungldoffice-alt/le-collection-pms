@@ -5,6 +5,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { CancelInvoiceButton, NonCashRefButton, PurchaseInvoiceForm, SettlementForm, SupplierForm } from './payables-client';
 import { ExportButtons } from '@/components/pms/export-buttons';
+import { ui } from '@/lib/ui';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
 const n = (s: string) => (s === '0' ? '' : vnd(s));
@@ -121,7 +122,7 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
       <div className="space-y-4">
-        <div className="text-sm"><Link href="/accounting/match" className="text-primary underline-offset-4 hover:underline">Đối chiếu 3 chiều đơn mua / nhập kho / hoá đơn</Link></div>
+        <div className="text-sm"><Link href="/accounting/match" className={`${ui.link} -ml-2`}>Đối chiếu 3 chiều đơn mua / nhập kho / hoá đơn</Link></div>
         <div className="flex justify-between text-sm"><span className="text-muted-foreground">{live.length} hoá đơn · tiền hàng {vnd(sum((i) => i.net))} · thuế {vnd(sum((i) => i.vat))}</span><ExportButtons href={`/accounting/export/purchase-invoices?${qs}`} csv csvLabel="CSV (MISA)" /></div>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">

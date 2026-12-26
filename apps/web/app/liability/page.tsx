@@ -96,7 +96,7 @@ export default async function LiabilityPage(props0: { searchParams: Promise<{ pr
                 <ul className="space-y-1 text-sm">
                   {detail.attachments.map((a) => (
                     <li key={a.mediaId} className="flex flex-wrap items-center gap-2">
-                      <a className="underline underline-offset-4" href={`/liability/file?id=${detail!.id}&mid=${a.mediaId}`} target="_blank" rel="noreferrer">{a.label ?? 'Tệp đính kèm'}</a>
+                      <a className={ui.rowLink} href={`/liability/file?id=${detail!.id}&mid=${a.mediaId}`} target="_blank" rel="noreferrer">{a.label ?? 'Tệp đính kèm'}</a>
                       <span className="font-mono text-xs text-muted-foreground">{a.sha256.slice(0, 12)}</span>
                       <DetachFile id={detail!.id} mediaId={a.mediaId} />
                     </li>
@@ -131,7 +131,7 @@ export default async function LiabilityPage(props0: { searchParams: Promise<{ pr
               <div>
                 <h3 className="text-xs text-muted-foreground">Ảnh, tài liệu</h3>
                 {detail.attachments.length === 0 ? <p>Không có</p> : (
-                  <ul className="space-y-1">{detail.attachments.map((a) => <li key={a.mediaId}><a className="underline underline-offset-4" href={`/liability/file?id=${detail!.id}&mid=${a.mediaId}`} target="_blank" rel="noreferrer">{a.label ?? 'Tệp đính kèm'}</a> <span className="font-mono text-xs text-muted-foreground">{a.sha256.slice(0, 12)}</span></li>)}</ul>
+                  <ul className="space-y-1">{detail.attachments.map((a) => <li key={a.mediaId}><a className={ui.rowLink} href={`/liability/file?id=${detail!.id}&mid=${a.mediaId}`} target="_blank" rel="noreferrer">{a.label ?? 'Tệp đính kèm'}</a> <span className="font-mono text-xs text-muted-foreground">{a.sha256.slice(0, 12)}</span></li>)}</ul>
                 )}
               </div>
               {detail.sealHash && <p className="text-xs text-muted-foreground">Dấu niêm phong <span className="font-mono">{detail.sealHash}</span></p>}
@@ -145,7 +145,7 @@ export default async function LiabilityPage(props0: { searchParams: Promise<{ pr
                       <li key={a.id} className="rounded-md bg-muted/50 p-2">
                         <div className="text-xs text-muted-foreground">{a.kindLabel} · {a.createdBy} · {fmtDateTime(a.createdAt)}</div>
                         <p className="whitespace-pre-wrap">{a.body}</p>
-                        {a.mediaId && <a className="text-xs underline underline-offset-4" href={`/liability/file?id=${detail!.id}&mid=${a.mediaId}`} target="_blank" rel="noreferrer">Mở tệp</a>}
+                        {a.mediaId && <a className={`${ui.rowLink} text-xs`} href={`/liability/file?id=${detail!.id}&mid=${a.mediaId}`} target="_blank" rel="noreferrer">Mở tệp</a>}
                       </li>
                     ))}
                   </ol>

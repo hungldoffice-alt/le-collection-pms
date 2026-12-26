@@ -174,7 +174,7 @@ export function HoldPanel({ id, propertyId, today, guestName, canHold, minutes }
         <button className={cn(ui.ghost, 'w-full')} disabled={pending || !checkIn || checkOut <= checkIn} onClick={look}>Xem phòng trống</button>
       </div>
       {rows && (rows.length ? (
-        <table className="w-full text-xs [&_td]:px-1.5 [&_th]:px-1.5">
+        <div className="overflow-x-auto"><table className="w-full text-xs [&_td]:px-1.5 [&_th]:px-1.5">
           <thead className="text-left text-muted-foreground"><tr><th className="w-6 py-1"><span className="sr-only">Chọn</span></th><th>Hạng phòng</th><th className="text-right">Còn</th><th className="whitespace-nowrap text-right">{rows[0]?.nights} đêm</th></tr></thead>
           <tbody>
             {rows.map((t) => (
@@ -190,7 +190,7 @@ export function HoldPanel({ id, propertyId, today, guestName, canHold, minutes }
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       ) : <p className={ui.empty}>Không có hạng phòng mở bán cho ngày này.</p>)}
       {rows && canHold && chosen && (
         <div className="grid gap-2 rounded-md bg-secondary/50 p-2">

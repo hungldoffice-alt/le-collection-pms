@@ -7,6 +7,7 @@ import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { HK_DOT, HK_VI } from './labels';
 import { RoomMap, type MapAccess } from './room-map';
+import { ui } from '@/lib/ui';
 
 type Filter = 'all' | 'vc' | 'vd' | 'occ' | 'arr' | 'dep' | 'blocked';
 const clean = (r: HotelStatusRoom) => r.hkStatus === 'CLEAN' || r.hkStatus === 'INSPECTED';
@@ -75,7 +76,7 @@ export default async function HotelStatusPage(props0: { searchParams: Promise<{ 
       </ul>
 
       {rooms.length === 0 ? (
-        <EmptyState title="Không có phòng nào khớp bộ lọc" description="Chọn bộ lọc khác để xem phòng." />
+        <EmptyState title="Không có phòng nào khớp bộ lọc" description="Chọn bộ lọc khác để xem phòng." action={f !== 'all' ? <Link className={ui.ghost} href={href({ f: 'all' })}>Xem tất cả phòng</Link> : undefined} />
       ) : (
         <RoomMap floors={floors.map((name) => ({ name, rooms: rooms.filter((r) => floorOf(r.number) === name) }))} propertyId={pid} businessDate={hs.businessDate} access={access} />
       )}

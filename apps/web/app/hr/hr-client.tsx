@@ -151,7 +151,7 @@ export function RosterGrid({ pid, view, canEdit, prev, next }: { pid: string; vi
           </div>
         </Alert>
       )}
-      {view.employees.length === 0 ? <EmptyState title="Chưa có nhân viên" description="Thêm nhân viên ở tab Nhân viên trước khi xếp ca." /> : (
+      {view.employees.length === 0 ? <EmptyState title="Chưa có nhân viên" description="Thêm nhân viên ở tab Nhân viên trước khi xếp ca." action={canEdit ? <Link className={ui.ghost} href={`/hr?tab=staff&property=${pid}`}>Mở tab Nhân viên</Link> : undefined} /> : (
         <>
           {/* Máy tính: bảng màu ca + lưới cả tuần */}
           <div className="hidden space-y-4 md:block">

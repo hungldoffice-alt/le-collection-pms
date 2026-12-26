@@ -13,6 +13,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { NewEventButton } from './mice-client';
 import { type Diary, type EventRow, type EventStatus, type FunctionSpace, KIND_LABEL, SETUP_LABEL, STATUS_LABEL } from './types';
+import { ui } from '@/lib/ui';
 
 const addDays = (s: string, n: number) => new Date(Date.parse(s.slice(0, 10) + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 /** Thứ tự cột pipeline: việc cần làm trước nằm trước */
@@ -118,7 +119,7 @@ async function DiaryView({ pid, from }: { pid: string; from: string }) {
   const d = await api<Diary>(`/properties/${pid}/function-diary?from=${from}&to=${to}`);
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
   const nav = (f: string) => `/mice?property=${pid}&tab=diary&from=${f}`;
-  if (!d.spaces.length) return <EmptyState title="Cơ sở chưa có không gian sự kiện" description="Quản lý cơ sở thêm phòng họp, sảnh tiệc, bãi cỏ ở tab Không gian." />;
+  if (!d.spaces.length) return <EmptyState title="Cơ sở chưa có không gian sự kiện" description="Quản lý cơ sở thêm phòng họp, sảnh tiệc, bãi cỏ ở tab Không gian." action={<Link className={ui.ghost} href={`/mice?property=${pid}&tab=spaces`}>Mở tab Không gian</Link>} />;
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">

@@ -85,7 +85,7 @@ export default async function WinbackPage(
             <Stat label="Doanh thu phòng từ mã" value={formatVnd(BigInt(report.totals.revenue))} />
             <Stat label="Hoa hồng OTA tránh được" value={formatVnd(BigInt(report.totals.commissionAvoided))} sub={`ước theo ${report.avgOtaBp / 100}%`} />
           </div>
-          <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+          <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mốc</th><th className="text-right">Đã phát</th><th className="text-right">Đặt lại</th><th className="text-right">Tỉ lệ</th><th className="text-right">Doanh thu phòng</th><th className="text-right">Hoa hồng tránh được</th></tr></thead>
             <tbody>
               {report.windows.map((w) => (
@@ -99,7 +99,7 @@ export default async function WinbackPage(
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <div className="rounded-lg border border-border p-3 text-sm">
             <h3 className="mb-1 font-medium">Khách cũ đặt lại trong kỳ (mọi kênh)</h3>
             <p>{report.repeat.bookings} lượt đặt: trực tiếp {report.repeat.direct} ({pct(report.repeat.directPct)}), qua OTA {report.repeat.ota}, kênh khác {report.repeat.other}.</p>
@@ -115,7 +115,7 @@ export default async function WinbackPage(
           {(['ISSUED', 'REDEEMED', 'EXPIRED', 'VOID'] as const).map((s) => <Link key={s} href={href({ status: s })} className={cn('rounded-full border px-2.5 py-1', status === s ? 'border-primary bg-primary/10' : 'border-border')}>{WINBACK_STATUS_LABEL[s]}</Link>)}
         </div>
         {offers.length === 0 ? <EmptyState title="Chưa có mã nào" description="Bật chương trình và chọn mã khuyến mãi; mã phát tự động mỗi ngày." /> : (
-          <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+          <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Khách</th><th>Mốc</th><th>Khuyến mãi</th><th>Dùng đến</th><th>Trạng thái</th><th>Đặt phòng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {offers.map((o) => (
@@ -131,7 +131,7 @@ export default async function WinbackPage(
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>

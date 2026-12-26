@@ -64,7 +64,7 @@ export default async function AccountingPage(
       </div>
       <div className="flex flex-wrap gap-2 border-b border-border">
         {TABS.map(([k, label]) => (
-          <Link key={k} href={`/accounting?${new URLSearchParams({ tab: k, from, to, ...(pid ? { property: pid } : {}) })}`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === k ? 'border-brand' : 'border-transparent text-muted-foreground')}>{label}</Link>
+          <Link key={k} href={`/accounting?${new URLSearchParams({ tab: k, from, to, ...(pid ? { property: pid } : {}) })}`} className={cn('-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium', tab === k ? 'border-brand' : 'border-transparent text-muted-foreground')}>{label}</Link>
         ))}
       </div>
       {tab === 'journal' && <Journal qs={apiQs()} csv={`/accounting/export/journal?${apiQs()}`} props={scopeProps} names={Object.fromEntries(props.map((p) => [p.id, p.name]))} find={searchParams.q ?? ''} chainWide={chainWide} defaultProperty={pid} page={searchParams.page} pageHref={(n) => `/accounting?${q({ page: String(n) })}`} />}
@@ -167,7 +167,7 @@ async function Periods({ canClose, isAdmin }: { canClose: boolean; isAdmin: bool
   return (
     <div className="max-w-3xl space-y-3">
       <p className="text-sm text-muted-foreground">Khoá sổ tháng khi mọi cơ sở đã chạy kiểm toán đêm qua hết tháng và các tháng trước đã khoá. Hệ thống kết chuyển doanh thu, chi phí sang TK 911 và lãi/lỗ sang TK 4212, sau đó chặn mọi bút toán có ngày trong tháng. Chỉ quản trị viên mở lại được.</p>
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Tháng</th><th>Chứng từ</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {periods.map((p) => (
@@ -180,7 +180,7 @@ async function Periods({ canClose, isAdmin }: { canClose: boolean; isAdmin: bool
           ))}
           {periods.length === 0 && <tr><td colSpan={4} className="py-4 text-muted-foreground">Chưa có chứng từ nào.</td></tr>}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }
@@ -190,7 +190,7 @@ async function Accounts({ canEdit }: { canEdit: boolean }) {
   const depth = (a: LedgerAccountRow) => (a.code.length <= 3 ? 0 : a.code.length === 4 ? 1 : 2);
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Số hiệu</th><th>Tên tài khoản</th><th>Số dư</th><th>Ghi chú</th></tr></thead>
         <tbody>
           {accounts.map((a) => (
@@ -202,7 +202,7 @@ async function Accounts({ canEdit }: { canEdit: boolean }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {canEdit && <AccountForm accounts={accounts} />}
     </div>
   );

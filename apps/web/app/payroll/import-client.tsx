@@ -91,10 +91,10 @@ export function ImportPayrollDialog({ month, props }: { month: string; props: Pr
             </div>
             <details className="rounded-md border px-3 py-2">
               <summary className="cursor-pointer">Chi tiết từng người ({res.lines.length})</summary>
-              <table className="mt-2 w-full text-right text-xs tabular-nums">
+              <div className="overflow-x-auto mt-2"><table className="w-full text-right text-xs tabular-nums">
                 <thead><tr><th className="p-1 text-left">Nhân viên</th><th className="p-1">Theo file</th><th className="p-1">Bù tăng ca</th><th className="p-1">BH</th><th className="p-1">Thuế</th><th className="p-1">PMS</th></tr></thead>
                 <tbody>{res.lines.map((l) => <tr key={l.code} className="border-t"><td className="p-1 text-left">{l.code} {l.fullName}<span className="text-muted-foreground">{l.kind && l.kind !== 'Chính thức' ? `, ${l.kind.toLowerCase()}` : ''}</span></td><td className="p-1">{money(l.fileNet)}</td><td className="p-1">{money(l.otTopUp)}</td><td className="p-1">{money(l.insurance)}</td><td className="p-1">{money(l.pit)} {PIT_SHORT[l.pitMethod]}</td><td className="p-1 font-medium">{money(l.net)}</td></tr>)}</tbody>
-              </table>
+              </table></div>
             </details>
             <p className="text-xs text-muted-foreground">Thuế 10% áp dụng cho thử việc, công nhật có thu nhập từ 2 triệu (Thông tư 111/2013). Người đã nộp cam kết mẫu 08/CK-TNCN thì không khấu trừ; PMS chưa có ô ghi nhận cam kết này.</p>
           </div>

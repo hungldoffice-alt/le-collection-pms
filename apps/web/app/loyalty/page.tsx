@@ -118,7 +118,7 @@ export default async function LoyaltyPage(props0: { searchParams: Promise<{ from
               <DateInput name="to" defaultValue={to} className={cn(ui.input, 'w-36')} aria-label="Đến ngày" />
             </FilterForm>
           </div>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
               <tr><th className="py-1">Cơ sở tích</th><th className="text-right">Tích trong kỳ</th><th className="text-right">Dùng tại đây</th><th className="text-right">Dùng ở cơ sở khác</th><th className="text-right">Còn phải trả (3387)</th><th className="text-right">Đã hết hạn chưa dùng</th></tr>
             </thead>
@@ -134,12 +134,12 @@ export default async function LoyaltyPage(props0: { searchParams: Promise<{ from
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <p className="text-xs text-muted-foreground">Điểm hết hạn chưa dùng chỉ báo cáo; kế toán quyết định ghi vào thu nhập khác hay giữ lại, máy không tự ghi sổ.</p>
 
           <h3 className="text-sm font-semibold">Bù trừ giữa các cơ sở trong kỳ</h3>
           {liab.clearings.length === 0 ? <p className={ui.empty}>Không có lượt dùng điểm ở cơ sở khác trong kỳ.</p> : (
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở tích → cơ sở dùng</th><th>Tài khoản</th><th className="text-right">Lượt</th><th className="text-right">Số tiền</th><th>Ghi sổ</th></tr></thead>
               <tbody>
                 {liab.clearings.map((c) => (
@@ -152,7 +152,7 @@ export default async function LoyaltyPage(props0: { searchParams: Promise<{ from
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
       )}

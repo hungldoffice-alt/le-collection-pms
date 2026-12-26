@@ -65,7 +65,7 @@ export default async function RevenuePage(
         </div>
       </FilterForm>
       {cal.roomTypes.length === 0 ? (
-        <EmptyState title="Cơ sở chưa có hạng phòng đang bán" description="Thêm hạng phòng và phòng ở Cấu hình phòng." />
+        <EmptyState title="Cơ sở chưa có hạng phòng đang bán" description="Thêm hạng phòng và phòng ở Cấu hình phòng." action={me.roles.some((r) => ['ADMIN', 'MANAGER'].includes(r.role) && (r.propertyId === null || r.propertyId === prop.id)) ? <Link className={ui.ghost} href={`/admin/config?property=${prop.id}`}>Mở Cấu hình phòng</Link> : undefined} />
       ) : (
         <RateGrid cal={cal} canEdit={canEdit} />
       )}

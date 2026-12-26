@@ -123,7 +123,7 @@ export default async function Reservations(props: { searchParams: Promise<SP> })
       {list instanceof Error ? (
         <Alert variant="destructive">{list.message}</Alert>
       ) : list.rows.length === 0 ? (
-        <EmptyState title={f.q ? `Không có đặt phòng khớp “${f.q}”` : 'Không có đặt phòng khớp bộ lọc'} description={f.q ? 'Thử mã OTA, số phòng hoặc một phần tên khách. Đặt phòng ở cơ sở khác: đổi cơ sở ở trên hoặc dùng Ctrl K để tìm cả chuỗi.' : 'Đổi khoảng ngày hoặc xoá bộ lọc để xem tất cả.'} />
+        <EmptyState title={f.q ? `Không có đặt phòng khớp “${f.q}”` : 'Không có đặt phòng khớp bộ lọc'} description={f.q ? 'Thử mã OTA, số phòng hoặc một phần tên khách. Đặt phòng ở cơ sở khác: đổi cơ sở ở trên hoặc dùng Ctrl K để tìm cả chuỗi.' : 'Đổi khoảng ngày hoặc xoá bộ lọc để xem tất cả.'} action={view !== 'all' ? <Link className={ui.ghost} href={link({ view: 'all' })}>Xem tất cả đặt phòng</Link> : undefined} />
       ) : (
         <>
           {/* Điện thoại: thẻ; máy tính: bảng */}

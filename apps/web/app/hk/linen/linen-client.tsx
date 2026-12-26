@@ -1,6 +1,6 @@
 'use client';
 import { GuardButton } from '@/components/pms/guard-button';
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import type { LinenItem, LinenManifest } from '@/lib/api';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -86,17 +86,26 @@ export function PlantIntakeButton({ id }: { id: string }) {
   );
 }
 
+/** Thêm loại đồ vải vào danh mục chung của chuỗi. Nằm trong ngăn bên (AddSheet); lưu xong ô trống lại để nhập loại kế tiếp. */
 export function LinenItemForm() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [err, setErr] = useState<string>();
   const [busy, start] = useTransition();
+  const uid = useId();
+  const codeOk = /^[A-Z0-9_.-]{2,30}$/.test(code.trim()); // cùng quy tắc với máy chủ (LinenItemDto)
   return (
-    <div className="flex flex-wrap items-end gap-2">
-      <input className={cn(ui.input, 'w-32')} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Mã, vd KHAN-TAM" aria-label="Mã đồ vải" />
-      <input className={cn(ui.input, 'w-56')} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên, vd Khăn tắm" aria-label="Tên đồ vải" />
-      <button className={ui.small} disabled={busy} onClick={() => start(async () => { const r = await saveLinenItem(code, name); setErr(r.error); if (!r.error) { setCode(''); setName(''); } })}>Thêm loại đồ vải</button>
-      {err && <span className="text-sm text-destructive">{err}</span>}
-    </div>
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await saveLinenItem(code.trim(), name.trim()); setErr(r.error); if (!r.error) { setCode(''); setName(''); document.getElementById(`${uid}-code`)?.focus(); } }); }}>
+      <label className="block text-sm text-muted-foreground" htmlFor={`${uid}-code`}>Mã (chữ in hoa không dấu, số, dấu - _ .)
+        <input id={`${uid}-code`} className={ui.input} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="KHAN-TAM" maxLength={30} autoCapitalize="characters" />
+      </label>
+      <label className="block text-sm text-muted-foreground" htmlFor={`${uid}-name`}>Tên loại đồ vải
+        <input id={`${uid}-name`} className={ui.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Khăn tắm" maxLength={100} />
+      </label>
+      {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <GuardButton className={ui.primary} disabled={busy} missing={[!codeOk && 'mã (2 đến 30 ký tự: chữ in hoa không dấu, số, dấu - _ .)', name.trim().length < 2 && 'tên loại đồ vải']} focusId={!codeOk ? `${uid}-code` : `${uid}-name`}>{busy ? 'Đang lưu…' : 'Thêm loại đồ vải'}</GuardButton>
+      </div>
+    </form>
   );
 }

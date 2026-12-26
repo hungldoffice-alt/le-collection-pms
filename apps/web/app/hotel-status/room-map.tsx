@@ -165,13 +165,13 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
           {r.departing && (
             <div>
               <div className="text-xs text-muted-foreground">Khách trả phòng</div>
-              <Link href={`/reservations/${r.departing.id}`} className="font-medium underline-offset-4 hover:underline">{r.departing.guest}</Link> <span className="text-muted-foreground">{r.departing.code}</span>
+              <Link href={`/reservations/${r.departing.id}`} className="lc-row-link font-medium underline-offset-4 hover:underline">{r.departing.guest}</Link> <span className="text-muted-foreground">{r.departing.code}</span>
             </div>
           )}
           {r.guest && (
             <div>
               <div className="text-xs text-muted-foreground">{r.inHouse ? 'Khách đang ở' : r.frontStatus === 'DUE_OUT' ? 'Khách trả phòng' : 'Khách đến'}</div>
-              {r.reservationId ? <Link href={`/reservations/${r.reservationId}`} className="font-medium underline-offset-4 hover:underline">{r.guest}</Link> : <span className="font-medium">{r.guest}</span>} <span className="text-muted-foreground">{r.reservationCode}</span>
+              {r.reservationId ? <Link href={`/reservations/${r.reservationId}`} className="lc-row-link font-medium underline-offset-4 hover:underline">{r.guest}</Link> : <span className="font-medium">{r.guest}</span>} <span className="text-muted-foreground">{r.reservationCode}</span>
               {r.inHouse && <div className="text-xs tabular-nums text-muted-foreground">{r.inHouse.adults} người lớn, {r.inHouse.children} trẻ em, trả phòng {r.inHouse.checkOut.split('-').reverse().join('/')}</div>}
             </div>
           )}
@@ -255,7 +255,7 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
           {(dueOut || r.reservationId) && (
             <>
               {' '}
-              <Link className="underline" href={`/reservations/${dueOut?.id ?? r.reservationId}`}>
+              <Link className="lc-row-link underline underline-offset-4" href={`/reservations/${dueOut?.id ?? r.reservationId}`}>
                 Mở chi tiết
               </Link>
             </>

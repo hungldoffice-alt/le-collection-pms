@@ -55,7 +55,7 @@ export default async function FoodCostPage(props0: { searchParams: Promise<{ pro
 
       {list.reviews.length === 0 ? <EmptyState title="Chưa có tuần nào được rà" /> : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <table className="w-full self-start text-sm">
+          <div className="overflow-x-auto self-start"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Tuần</th><th>Cơ sở</th><th className="text-right">Lệch</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {list.reviews.map((r) => (
@@ -67,7 +67,7 @@ export default async function FoodCostPage(props0: { searchParams: Promise<{ pro
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
 
           {open && (
             <section className="space-y-3 rounded-lg border border-border p-4">
@@ -76,7 +76,7 @@ export default async function FoodCostPage(props0: { searchParams: Promise<{ pro
                 <p className="text-sm text-muted-foreground">Theo công thức {vnd(open.theoAmount)} ₫ · thực xuất {vnd(open.actAmount)} ₫ · lệch <b className={cn(open.flagged && 'text-destructive')}>{vnd(open.varianceAmount)} ₫ ({pct(open.variancePct)})</b> · ngưỡng {open.thresholdPct.toLocaleString('vi-VN')}%</p>
                 {open.noRecipeItems > 0 && <p className="text-sm text-warning">{open.noRecipeItems} nguyên liệu có xuất kho nhưng không nằm trong công thức món nào: bổ sung ở <Link className="underline" href="/fnb/recipes">Công thức món</Link>.</p>}
               </div>
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead className="text-left text-muted-foreground"><tr><th className="py-1">Nguyên liệu lệch nhiều nhất</th><th className="text-right">Theo công thức</th><th className="text-right">Thực xuất</th><th className="text-right">Lệch</th></tr></thead>
                 <tbody>
                   {open.topItems.map((t) => (
@@ -88,7 +88,7 @@ export default async function FoodCostPage(props0: { searchParams: Promise<{ pro
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
               {open.explanation ? (
                 <div className="rounded-md bg-muted p-3 text-sm">
                   <div className="text-xs text-muted-foreground">Giải trình của {open.explainedBy} lúc {fmtDateTime(open.explainedAt)}</div>

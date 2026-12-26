@@ -17,6 +17,7 @@ import { GroupStayActions, RoomingListDialog } from './rooming-client';
 import { MilestonesCard, TaskList, BillingForm, BlockForm, BookFromBlock, CancelSessionButton, ReservationBillingSelect, DeleteItemButton, IssueBeoButton, ItemForm, PostChargesButton, SessionForm, StatusActions } from './event-client';
 import { PrintPreviewButton } from '@/components/pms/print-preview';
 import { groupCardHref } from '@/lib/group-card';
+import { ui } from '@/lib/ui';
 
 interface RoomType { id: string; code: string; name: string }
 
@@ -148,7 +149,7 @@ export default async function EventPage(props: { params: Promise<{ id: string }>
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle>Việc theo bộ phận (BEO bản {e.beoVersion || '–'})</CardTitle>
-            <Link href="/mice/tasks" className="text-sm text-primary underline-offset-4 hover:underline">Bảng việc các bộ phận</Link>
+            <Link href="/mice/tasks" className={`${ui.link} -mr-2`}>Bảng việc các bộ phận</Link>
           </CardHeader>
           <CardContent><TaskList tasks={e.tasks} canDo={has('SALES', 'MANAGER', 'FNB', 'HOUSEKEEPING')} /></CardContent>
         </Card>
@@ -232,7 +233,7 @@ export default async function EventPage(props: { params: Promise<{ id: string }>
         <h2 className="font-display text-xl font-semibold">Liên hệ</h2>
         <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Người liên hệ</dt><dd>{e.contactName}</dd></div>
-          {e.contactPhone && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Điện thoại</dt><dd><a className="text-primary underline-offset-2 hover:underline" href={`tel:${e.contactPhone}`}>{e.contactPhone}</a></dd></div>}
+          {e.contactPhone && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Điện thoại</dt><dd><a className={`${ui.rowLink} text-primary`} href={`tel:${e.contactPhone}`}>{e.contactPhone}</a></dd></div>}
           {e.contactEmail && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Email</dt><dd>{e.contactEmail}</dd></div>}
           {e.agent && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Công ty, đại lý</dt><dd>{e.agent.name}</dd></div>}
         </dl>

@@ -109,7 +109,7 @@ export default async function PriceGuardPage(props0: { searchParams: Promise<{ p
           <p className="text-sm text-muted-foreground">Giá trần áp cho mọi cơ sở. Có nhiều dòng còn hiệu lực thì lấy giá thấp nhất. Không sửa giá trần: ngừng dòng cũ rồi thêm dòng mới để giữ lịch sử.</p>
           {canCeiling && <AddSheet label="Thêm giá trần"><CeilingForm suppliers={sOpts} items={iOpts} today={vnToday()} /></AddSheet>}
           {ceilings.length === 0 ? <p className={ui.empty}>Chưa khai giá trần nào.</p> : (
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mặt hàng</th><th>Nhà cung cấp</th><th className="text-right">Giá trần</th><th>Hiệu lực</th><th>Hợp đồng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {ceilings.map((c) => (
@@ -123,7 +123,7 @@ export default async function PriceGuardPage(props0: { searchParams: Promise<{ p
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
       )}

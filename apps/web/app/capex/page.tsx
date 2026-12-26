@@ -58,7 +58,7 @@ export default async function CapexPage(props0: { searchParams: Promise<{ p?: st
             <p className="text-xs text-muted-foreground">Ngân sách {vnd(p.totals.budget)} ₫ · đã chia mốc {vnd(p.totals.planned)} ₫ · đã nghiệm thu {vnd(p.totals.certified)} ₫ · chưa phân bổ {vnd(p.totals.unplanned)} ₫</p>
             {d && <p className="text-xs">Hoá đơn đã gắn {vnd(d.totals.invoiced)} ₫ · chờ nghiệm thu {vnd(d.totals.heldPending)} ₫ · được trả {vnd(d.totals.payable)} ₫ · giữ lại bảo hành {vnd(d.totals.retentionHeld)} ₫{BigInt(d.totals.retentionReleased) > 0n && ` · đã trả giữ lại ${vnd(d.totals.retentionReleased)} ₫`}</p>}
             <p className="text-xs text-muted-foreground">{p.retentionBp ? `Giữ lại ${p.retentionBp / 100}% mỗi hoá đơn, bảo hành ${p.defectLiabilityMonths} tháng` : 'Không giữ lại bảo hành'}{p.finalAcceptedOn && ` · nghiệm thu hoàn thành ${fmtDate(p.finalAcceptedOn)}`}{p.dlpEndsOn && ` · hết bảo hành ${fmtDate(p.dlpEndsOn)}`}{p.retentionReleasedAt && ` · đã trả tiền giữ lại ${fmtDateTime(p.retentionReleasedAt)}`}</p>
-            <table className="w-full [&_td]:px-2 [&_th]:px-2">
+            <div className="overflow-x-auto"><table className="w-full [&_td]:px-2 [&_th]:px-2">
               <thead className="text-left text-muted-foreground"><tr><th className="py-1">Mốc</th><th className="text-right">Giá trị</th><th>Hoá đơn</th><th className="text-right">Giữ lại</th><th>Nghiệm thu</th></tr></thead>
               <tbody>
                 {p.milestones.map((m) => (
@@ -73,13 +73,13 @@ export default async function CapexPage(props0: { searchParams: Promise<{ p?: st
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             {canEdit && open && !(p.budgetType === 'PRE_OPENING' && p.milestones.filter((m) => m.gate).length >= 4) && <MilestoneForm pid={pid} id={p.id} gated={p.budgetType === 'PRE_OPENING'} usedGates={p.milestones.map((m) => m.gate).filter((g): g is CapexGate => !!g)} />}
             {d && (p.status !== 'PLANNED' || d.snags.length > 0) && (
               <div className="space-y-2 border-t border-border pt-2">
                 <h3 className="text-sm font-medium">Lỗi công trình {d.openSnags > 0 && <Badge variant="warning">{d.openSnags} đang mở</Badge>}</h3>
                 {d.snags.length > 0 && (
-                  <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+                  <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                     <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Lỗi</th><th>Mức độ</th><th>Ghi nhận</th><th>Trạng thái</th></tr></thead>
                     <tbody>
                       {d.snags.map((s) => (
@@ -95,7 +95,7 @@ export default async function CapexPage(props0: { searchParams: Promise<{ p?: st
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 )}
                 {p.status !== 'CANCELLED' && (canEdit || canCert) && <SnagForm pid={pid} id={p.id} rooms={data.rooms} />}
                 {BigInt(d.totals.retentionHeld) > 0n && (d.release.blockedBy

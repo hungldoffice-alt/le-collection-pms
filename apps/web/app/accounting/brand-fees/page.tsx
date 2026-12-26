@@ -51,6 +51,8 @@ export default async function BrandFeesPage(props0: { searchParams: Promise<{ mo
           })}
         </ul>
       </section>
+      {/* Chưa cơ sở nào có quy tắc thì chỉ hiện một việc: đặt quy tắc (rà giao diện 26/12, C7) */}
+      {(rules.length > 0 || rows.length > 0) && (
       <section className="space-y-2">
         <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
           <h2 className="font-medium">Bảng kê tháng</h2>
@@ -58,7 +60,7 @@ export default async function BrandFeesPage(props0: { searchParams: Promise<{ mo
           {closed ? <ExportButtons href={`/accounting/brand-fees/export?month=${month}`} csv /> : <span className="text-xs text-muted-foreground">Tháng chưa khoá sổ: số tạm tính tới hôm nay</span>}
         </FilterForm>
         {rows.length === 0 ? <p className={ui.empty}>Không có cơ sở nào có quy tắc phí trong tháng này.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th className="text-right">Phòng</th><th className="text-right">DT phòng thuần</th><th className="text-right">Thương hiệu</th><th className="text-right">Tiếp thị</th><th className="text-right">Công nghệ</th><th className="text-right">Quản lý</th><th className="text-right">Cộng</th></tr></thead>
             <tbody>
               {rows.map((r) => (
@@ -75,9 +77,10 @@ export default async function BrandFeesPage(props0: { searchParams: Promise<{ mo
               ))}
               <tr className="border-t border-border font-medium"><td className="py-1">Cộng</td><td /><td className="text-right tabular-nums">{money(sum('roomRevenue'))}</td><td className="text-right tabular-nums">{money(sum('royalty'))}</td><td className="text-right tabular-nums">{money(sum('marketing'))}</td><td className="text-right tabular-nums">{money(sum('tech'))}</td><td className="text-right tabular-nums">{money(sum('mgmt'))}</td><td className="text-right tabular-nums">{money(sum('total'))}</td></tr>
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
+      )}
     </div>
   );
 }

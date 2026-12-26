@@ -91,7 +91,7 @@ export default async function RequestsPage(props0: { searchParams: Promise<{ pro
             {incidents.map((i) => (
               <li key={i.id} className="space-y-1 p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <Link className="font-medium underline-offset-2 hover:underline" href={`/reservations/${i.reservationId}#incidents-h`}>{i.reservation?.guest.fullName ?? i.reservationId} · {i.reservation?.code}{i.roomNumber ? ` · phòng ${i.roomNumber}` : ''}</Link>
+                  <Link className="lc-row-link font-medium underline-offset-2 hover:underline" href={`/reservations/${i.reservationId}#incidents-h`}>{i.reservation?.guest.fullName ?? i.reservationId} · {i.reservation?.code}{i.roomNumber ? ` · phòng ${i.roomNumber}` : ''}</Link>
                   <span className={i.status === 'OPEN' ? 'text-destructive' : 'text-warning'}>{INCIDENT_STATUS_VI[i.status]}</span>
                 </div>
                 <p>{INCIDENT_CATEGORY_VI[i.category] ?? i.category}: {i.description}</p>

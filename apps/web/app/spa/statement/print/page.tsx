@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { PrintDocument } from '@/components/pms/print-document';
 import { ISO, payable, type Statement } from '../types';
 import { EmptyState } from '@/components/pms/layout';
+import { ui } from '@/lib/ui';
 
 export const metadata: Metadata = { title: 'Bảng kê hoa hồng và tip spa · Le Collection', robots: { index: false, follow: false } };
 
@@ -18,7 +19,7 @@ export default async function SpaStatementPrint(
   const from = searchParams.from ?? '';
   const to = searchParams.to ?? '';
   const tid = searchParams.therapistId && /^[0-9a-f-]{36}$/i.test(searchParams.therapistId) ? searchParams.therapistId : '';
-  if (!/^[A-Za-z0-9_-]{2,40}$/.test(pid) || !ISO.test(from) || !ISO.test(to)) return <EmptyState heading title="Chưa chọn cơ sở hoặc khoảng ngày để in" description="Mở bản in từ trang Bảng kê hoa hồng, tip spa." action={<a href="/spa/statement" className="underline">Về bảng kê</a>} />;
+  if (!/^[A-Za-z0-9_-]{2,40}$/.test(pid) || !ISO.test(from) || !ISO.test(to)) return <EmptyState heading title="Chưa chọn cơ sở hoặc khoảng ngày để in" description="Mở bản in từ trang Bảng kê hoa hồng, tip spa." action={<a href="/spa/statement" className={ui.ghost}>Về bảng kê</a>} />;
   let st: Statement;
   try {
     st = await api<Statement>(`/properties/${pid}/spa/therapist-statement?from=${from}&to=${to}${tid ? `&therapistId=${tid}` : ''}`);

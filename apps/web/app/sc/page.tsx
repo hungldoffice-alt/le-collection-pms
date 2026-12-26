@@ -35,9 +35,9 @@ export default async function ScPage(
       <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Phí phục vụ và tip</h1>
       <PropertyChips items={allowed} active={pid} href={(id) => `/sc?property=${id}${tab !== 'sc' ? `&tab=${tab}` : ''}`} />
       <div className="flex gap-2 border-b border-border">
-        <Link href={base} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'sc' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Chia quỹ phí phục vụ</Link>
-        {canTips && <Link href={`${base}&tab=tips`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'tips' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Tip và trọng số bộ phận</Link>}
-        <Link href={`${base}&tab=staff`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'staff' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Nhân viên</Link>
+        <Link href={base} className={cn('-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium', tab === 'sc' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Chia quỹ phí phục vụ</Link>
+        {canTips && <Link href={`${base}&tab=tips`} className={cn('-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium', tab === 'tips' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Tip và trọng số bộ phận</Link>}
+        <Link href={`${base}&tab=staff`} className={cn('-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium', tab === 'staff' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Nhân viên</Link>
       </div>
       {tab === 'sc' ? <ScTab pid={pid} periodId={searchParams.period} canEdit={canEdit} /> : tab === 'tips' ? (canTips ? <TipsTab pid={pid} month={searchParams.month} canTip={hasPermAt(me, 'HR.TIP', pid)} canWeights={canEdit} /> : <p className="text-sm text-muted-foreground">Bạn chưa được cấp quyền xem tip và trọng số bộ phận (quyền Ghi tip hoặc Tính quỹ phí phục vụ).</p>) : <StaffTab pid={pid} canEdit={canEdit} />}
     </div>
@@ -104,7 +104,7 @@ async function StaffTab({ pid, canEdit }: { pid: string; canEdit: boolean }) {
   const [employees, grades] = await Promise.all([api<Employee[]>(`/properties/${pid}/employees`), api<ScGrade[]>('/sc-grades')]);
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">
           <tr className="border-b border-border"><th className="py-2">Mã</th><th>Họ tên</th><th>Bộ phận</th><th>Chức danh</th><th>Bậc (hệ số)</th><th>Vào làm</th><th>Trạng thái</th></tr>
         </thead>
@@ -122,7 +122,7 @@ async function StaffTab({ pid, canEdit }: { pid: string; canEdit: boolean }) {
           ))}
           {employees.length === 0 && <tr><td colSpan={7} className="py-4 text-muted-foreground">Chưa có nhân viên.</td></tr>}
         </tbody>
-      </table>
+      </table></div>
       {canEdit && <EmployeeForm propertyId={pid} grades={grades} />}
     </div>
   );

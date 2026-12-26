@@ -6,6 +6,7 @@ import { PrintDocument } from '@/components/pms/print-document';
 import { vndWords } from '../../../invoice/[code]/words';
 import { MONTH, qtyVn, vnd, type TndnReport } from '../types';
 import { EmptyState } from '@/components/pms/layout';
+import { ui } from '@/lib/ui';
 
 export const metadata: Metadata = { title: 'Bảng kê 02/TNDN · Le Collection', robots: { index: false, follow: false } };
 const ORG = /^(default|[0-9a-f-]{36})$/i;
@@ -18,7 +19,7 @@ export default async function TndnPrint(props: { searchParams: Promise<{ month?:
   const searchParams = await props.searchParams;
   const month = searchParams.month ?? '';
   const org = searchParams.org ?? 'default';
-  if (!MONTH.test(month) || !ORG.test(org)) return <EmptyState heading title="Chưa chọn tháng hoặc pháp nhân để in" description="Mở bảng kê 01/TNDN từ trang Mua hàng không hoá đơn, sau khi chọn tháng và pháp nhân." action={<a href="/inventory/local-purchases" className="underline">Về trang Mua hàng không hoá đơn</a>} />;
+  if (!MONTH.test(month) || !ORG.test(org)) return <EmptyState heading title="Chưa chọn tháng hoặc pháp nhân để in" description="Mở bảng kê 01/TNDN từ trang Mua hàng không hoá đơn, sau khi chọn tháng và pháp nhân." action={<a href="/inventory/local-purchases" className={ui.ghost}>Về trang Mua hàng không hoá đơn</a>} />;
   let r: TndnReport;
   try {
     r = await api<TndnReport>(`/local-purchases/tndn?month=${month}&org=${org}`);

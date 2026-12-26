@@ -48,7 +48,7 @@ export default async function SpaRotationPage(props0: { searchParams: Promise<{ 
       </div>
       {r.rosterMissing && <Alert>Chưa có lịch phân ca spa cho ngày này nên mọi kỹ thuật viên đang làm đều tính là trong ca. Xếp ca ở Nhân sự, mục Phân ca để máy bỏ qua người nghỉ.</Alert>}
       {on.length === 0 ? <EmptyState title="Không có kỹ thuật viên nào trong ca" /> : (
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-muted-foreground">
             <tr><th className="py-1">Thứ tự</th><th>Kỹ thuật viên</th><th className="text-right">Tua thường</th><th className="text-right">Phút</th><th className="text-right">Khách yêu cầu</th><th>Tua gần nhất</th><th>Kỹ năng</th></tr>
           </thead>
@@ -65,7 +65,7 @@ export default async function SpaRotationPage(props0: { searchParams: Promise<{ 
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       {off.length > 0 && (
         <p className="text-sm text-muted-foreground">Nghỉ hoặc không có ca: {off.map((x) => x.name).join(', ')}{off.some((x) => x.turns + x.requested > 0) ? ' (có người vẫn có lịch đã đặt trước)' : ''}.</p>

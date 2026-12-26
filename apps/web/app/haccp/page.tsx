@@ -85,7 +85,7 @@ export default async function HaccpPage(
       {day.logs.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Chi tiết các lần kiểm ngày {fmtDate(date)}</h2>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Giờ</th><th>Bữa</th><th>Bước</th><th>Kết quả</th><th>Nhiệt độ</th><th>Người kiểm</th></tr></thead>
             <tbody>
               {day.logs.map((l) => (
@@ -99,7 +99,7 @@ export default async function HaccpPage(
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
       )}
     </div>

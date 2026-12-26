@@ -44,7 +44,7 @@ export default async function AiSettingsPage() {
             <span className="text-sm text-muted-foreground">Hôm nay đã dùng {n(p.usedToday)} / {n(p.dailyTokenCap)} token</span>
           </div>
           <AiPropertyForm row={p} defaultCap={d.defaultDailyTokenCap} />
-          <table className="mt-4 w-full text-sm [&_td]:px-2 [&_th]:px-2">
+          <div className="overflow-x-auto mt-4"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
             <thead className="text-left text-xs text-muted-foreground">
               <tr><th className="py-1">7 ngày qua</th><th className="text-right">Lần gọi</th><th className="text-right">Lỗi, từ chối, hết hạn mức</th><th className="text-right">Token</th></tr>
             </thead>
@@ -58,7 +58,7 @@ export default async function AiSettingsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
       ))}
     </div>

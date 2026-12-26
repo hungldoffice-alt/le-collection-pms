@@ -271,7 +271,7 @@ export function RequestDialog({ props, items, lowItems, capex = [] }: { props: P
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <input className={cn(ui.input, 'h-11 min-w-64 flex-1')} placeholder="Lý do mua lệch quy chuẩn (hết mẫu, thay thế tạm…)" aria-label="Lý do mua lệch quy chuẩn (hết mẫu, thay thế tạm…)" value={offReason} onChange={(e) => setOffReason(e.target.value)} />
             <button className={ui.ghost} disabled={pending || offReason.trim().length < 10} onClick={() => go(() => createRequest(body({ offSpecReason: offReason.trim() })), () => { setOpen(false); setOffReason(''); })}>Gửi kèm lý do</button>
-            <a className="text-xs underline" href="/inventory/brand-specs">Xem danh mục quy chuẩn</a>
+            <a className={ui.link} href="/inventory/brand-specs">Xem danh mục quy chuẩn</a>
           </div>
         )}
         {transferBlocked && (

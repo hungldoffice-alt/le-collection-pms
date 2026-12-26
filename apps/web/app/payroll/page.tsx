@@ -12,6 +12,7 @@ import { DEPT_VI, pctBp, STATUS_VI } from './labels';
 import { PayslipCard } from './payslip';
 import { ImportPayrollDialog } from './import-client';
 import { BonusDialog, ComputeButton, PayslipDialog, RunActions, SettingsDialog } from './payroll-client';
+import { ui } from '@/lib/ui';
 
 const TABS = [
   ['run', 'Bảng lương'],
@@ -35,7 +36,7 @@ export default async function PayrollPage(props0: { searchParams: Promise<SP> })
   const roleAt = (roles: string[], pid: string) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid)));
   const allowed = props.filter((p) => roleAt(['MANAGER', 'ACCOUNTANT', 'HR'], p.id));
   const pid = allowed.some((p) => p.id === sp.property) ? sp.property! : allowed[0]?.id;
-  if (!pid) return <EmptyState title="Bạn không có quyền xem bảng lương" description="Phiếu lương của bạn nằm ở mục Của tôi." action={<Link className="underline" href="/me">Mở Của tôi</Link>} />;
+  if (!pid) return <EmptyState title="Bạn không có quyền xem bảng lương" description="Phiếu lương của bạn nằm ở mục Của tôi." action={<Link className={ui.ghost} href="/me">Mở Của tôi</Link>} />;
   const tab: Tab = (TABS.some(([k]) => k === sp.tab) ? sp.tab : 'run') as Tab;
   const today = vnToday();
   const month = sp.month && MONTH.test(sp.month) ? sp.month : shiftMonth(today.slice(0, 7), -1);
@@ -77,7 +78,7 @@ async function RunTab({ pid, month, href, canEdit, canApprove, today, props }: {
         {ts.locked ? (
           <EmptyState title="Chưa có bảng lương tháng này" description={`Bảng công đã khoá (${ts.rows.length} nhân viên). Lập bảng lương để xem phiếu lương, nhập thưởng rồi duyệt.`} action={canEdit ? <ComputeButton pid={pid} month={month} /> : undefined} />
         ) : (
-          <EmptyState title="Bảng công tháng này chưa khoá" description="Khoá bảng công ở mục Nhân sự trước, để số ngày công không còn thay đổi khi tính lương." action={<Link className="underline" href={`/hr?tab=timesheet&property=${pid}&month=${month}`}>Mở bảng công</Link>} />
+          <EmptyState title="Bảng công tháng này chưa khoá" description="Khoá bảng công ở mục Nhân sự trước, để số ngày công không còn thay đổi khi tính lương." action={<Link className={ui.ghost} href={`/hr?tab=timesheet&property=${pid}&month=${month}`}>Mở bảng công</Link>} />
         )}
       </div>
     );
@@ -138,7 +139,7 @@ async function RunTab({ pid, month, href, canEdit, canApprove, today, props }: {
 
 async function HistoryTab({ pid, href }: { pid: string; href: (p: Partial<SP>) => string }) {
   const runs = await api<PayrollRunRow[]>(`/properties/${pid}/payroll`);
-  if (!runs.length) return <EmptyState title="Chưa có kỳ lương nào" description="Khoá bảng công tháng rồi lập bảng lương ở tab Bảng lương." />;
+  if (!runs.length) return <EmptyState title="Chưa có kỳ lương nào" description="Khoá bảng công tháng rồi lập bảng lương ở tab Bảng lương." action={<Link className={ui.ghost} href={href({ tab: 'run' })}>Mở tab Bảng lương</Link>} />;
   return (
     <div className="overflow-x-auto rounded-lg border">
       <Table>

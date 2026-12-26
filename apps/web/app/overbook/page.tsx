@@ -85,7 +85,7 @@ export default async function Overbook(props: { searchParams: Promise<{ property
             <h2 className="font-medium">Chờ xếp phòng ({rep.pending.length})</h2>
             {rep.pending.length === 0 ? <p className={ui.empty}>Không có đặt phòng bán vượt nào đang chờ.</p> : (
               <ul className="divide-y text-sm">
-                {rep.pending.map((r) => <li key={r.id} className="flex justify-between gap-2 py-1.5"><Link className="underline" href={`/reservations/${r.id}`}>{r.code}</Link><span className="text-muted-foreground">{r.roomType} · {r.rooms} phòng · {dm(r.checkIn)} → {dm(r.checkOut)}</span></li>)}
+                {rep.pending.map((r) => <li key={r.id} className="flex items-center justify-between gap-2 py-1.5"><Link className={`${ui.rowLink} -my-1.5`} href={`/reservations/${r.id}`}>{r.code}</Link><span className="text-muted-foreground">{r.roomType} · {r.rooms} phòng · {dm(r.checkIn)} → {dm(r.checkOut)}</span></li>)}
               </ul>
             )}
           </section>
@@ -93,7 +93,7 @@ export default async function Overbook(props: { searchParams: Promise<{ property
             <h2 className="font-medium">Đã chuyển khách · đền bù <Money value={rep.totalCompensation} /></h2>
             {rep.walks.length === 0 ? <p className={ui.empty}>Chưa phải chuyển khách nào trong 30 ngày qua và 90 ngày tới.</p> : (
               <ul className="divide-y text-sm">
-                {rep.walks.map((r) => <li key={r.id} className="space-y-0.5 py-1.5"><div className="flex justify-between gap-2"><Link className="underline" href={`/reservations/${r.id}`}>{r.code}</Link><Money value={r.compensation} /></div><div className="text-xs text-muted-foreground">{dm(r.checkIn)} · sang {r.walkedTo} · {r.by}</div></li>)}
+                {rep.walks.map((r) => <li key={r.id} className="space-y-0.5 py-1.5"><div className="flex items-center justify-between gap-2"><Link className={`${ui.rowLink} -my-1.5`} href={`/reservations/${r.id}`}>{r.code}</Link><Money value={r.compensation} /></div><div className="text-xs text-muted-foreground">{dm(r.checkIn)} · sang {r.walkedTo} · {r.by}</div></li>)}
               </ul>
             )}
           </section>

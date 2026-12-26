@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { dmy } from '@/lib/format';
 import { CONTRACT_VI, vnToday } from '../../labels';
 import { ContractDialog, EndContractButton, ProfileForm } from '../../hr-client';
+import { ui } from '@/lib/ui';
 
 /** Hồ sơ nhân viên: thông tin cá nhân (nhạy cảm), hợp đồng, phép năm */
 export default async function EmployeePage(props: { params: Promise<{ id: string }> }) {
@@ -19,7 +20,7 @@ export default async function EmployeePage(props: { params: Promise<{ id: string
   const active = emp.contracts.find((c) => c.status === 'ACTIVE');
   return (
     <div className="space-y-6">
-      <PageHeader title={emp.fullName} description={`${emp.code} · ${emp.orgUnit === 'HQ' ? 'Văn phòng điều hành · ' : ''}${deptName(emp.department)} · ${levelLabel(emp.orgUnit, emp.orgLevel)} · ${emp.position} · vào làm ${dmy(emp.startDate)}`} actions={<Link className="text-sm underline-offset-2 hover:underline" href={`/hr?tab=staff&property=${emp.propertyId}`}>Danh sách nhân viên</Link>} />
+      <PageHeader title={emp.fullName} description={`${emp.code} · ${emp.orgUnit === 'HQ' ? 'Văn phòng điều hành · ' : ''}${deptName(emp.department)} · ${levelLabel(emp.orgUnit, emp.orgLevel)} · ${emp.position} · vào làm ${dmy(emp.startDate)}`} actions={<Link className={ui.link} href={`/hr?tab=staff&property=${emp.propertyId}`}>Danh sách nhân viên</Link>} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Lương cơ bản" value={active ? <Money value={active.baseSalary} /> : 'Chưa có hợp đồng'} sub={active ? CONTRACT_VI[active.type] : undefined} />
         <Stat label="Lương đóng BHXH" value={active ? <Money value={active.insuranceSalary} /> : '–'} />

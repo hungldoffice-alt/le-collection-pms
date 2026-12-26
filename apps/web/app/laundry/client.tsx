@@ -55,7 +55,7 @@ export function ValetIntakeForm({ pid, guests, plants }: { pid: string; guests: 
         )}
         <label className="inline-flex h-9 items-center gap-1.5"><input type="checkbox" checked={express} onChange={(e) => setExpress(e.target.checked)} />Giặt nhanh (có phụ thu)</label>
       </div>
-      <table className="w-full text-sm [&_td]:px-1.5 [&_th]:px-1.5">
+      <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-1.5 [&_th]:px-1.5">
         <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Món</th><th>Dịch vụ</th><th className="text-right">Đơn giá</th><th>Tình trạng trước giặt</th><th>Ghi rõ vết / hỏng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
@@ -69,7 +69,7 @@ export function ValetIntakeForm({ pid, guests, plants }: { pid: string; guests: 
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <div className="flex flex-wrap items-center gap-2">
         <button className={ui.ghost} onClick={() => setRows((r) => [...r, emptyRow()])} disabled={rows.length >= 60}>Thêm món</button>
         <input className={cn(ui.input, 'w-72')} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (yêu cầu của khách)" aria-label="Ghi chú (yêu cầu của khách)" maxLength={300} />
@@ -195,7 +195,7 @@ export function B2bDeliver({ o }: { o: LaundryOrder }) {
   const bad = !name.trim() || !sig || lines.some((l, i) => !Number.isInteger(n(l.deliveredQty)) || !Number.isInteger(n(l.damagedQty)) || n(l.deliveredQty) + n(l.damagedQty) > o.items[i].quantity);
   return (
     <div className="w-full space-y-2 rounded-md border border-border p-3 text-sm">
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Dòng</th><th className="text-right">Nhận</th><th className="text-right">Giao</th><th className="text-right">Hỏng</th><th className="text-right">Thiếu</th></tr></thead>
         <tbody>
           {o.items.map((it, i) => {
@@ -211,7 +211,7 @@ export function B2bDeliver({ o }: { o: LaundryOrder }) {
             );
           })}
         </tbody>
-      </table>
+      </table></div>
       <label className="block space-y-1"><span className="text-xs text-muted-foreground">Người nhận hàng</span><input className={cn(ui.input, 'w-72')} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} /></label>
       <SignaturePad onChange={setSig} />
       <div className="flex flex-wrap items-center gap-2">

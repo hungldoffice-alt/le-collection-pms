@@ -113,7 +113,7 @@ export function Preview({ props, depts }: { props: Opt[]; depts: { code: string;
       {out && (
         <div className="max-w-md space-y-1">
           <p className="text-xs text-muted-foreground">{out.rule ? `Quy tắc: ${out.rule.describe}` : 'Không có quy tắc: tính như mặc định (phí phục vụ theo cơ sở, VAT theo bộ phận)'}</p>
-          <table className="w-full"><tbody>{rows.map(([k, v]) => <tr key={k} className="border-t border-border"><td className="py-1">{k}</td><td className="text-right tabular-nums">{money(v)}</td></tr>)}</tbody></table>
+          <div className="overflow-x-auto"><table className="w-full"><tbody>{rows.map(([k, v]) => <tr key={k} className="border-t border-border"><td className="py-1">{k}</td><td className="text-right tabular-nums">{money(v)}</td></tr>)}</tbody></table></div>
         </div>
       )}
     </div>

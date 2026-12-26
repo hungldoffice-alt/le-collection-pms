@@ -52,7 +52,7 @@ async function Tasks({ pid }: { pid: string }) {
             <span className="text-sm font-semibold tabular-nums">{x.reservation.rooms.map((r) => r.room.number).join(', ') || '–'}</span>
           </div>
           <div className="text-sm text-muted-foreground">
-            <Link className="underline" href={`/reservations/${x.reservation.id}`}>{x.reservation.code}</Link> · {x.reservation.guest.fullName}
+            <Link className="lc-row-link underline underline-offset-4" href={`/reservations/${x.reservation.id}`}>{x.reservation.code}</Link> · {x.reservation.guest.fullName}
             {x.service.price !== '0' && <> · <Money value={(BigInt(x.service.price) * BigInt(x.quantity)).toString()} /></>}
           </div>
           {x.note && <p className="text-sm">{x.note}</p>}

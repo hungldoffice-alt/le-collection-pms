@@ -10,6 +10,7 @@ import { money } from '@/lib/format';
 import { EditGuest, MergePanel } from './guest-client';
 import { AllergyBadges, GuestFlags, dmy } from '../ui';
 import { ApplyTier, PrefsPanel } from '../prefs';
+import { ui } from '@/lib/ui';
 
 const GENDER: Record<string, string> = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' };
 
@@ -57,7 +58,7 @@ export default async function GuestPage(props: { params: Promise<{ id: string }>
         <section className="rounded-xl border bg-card p-4">
           <h2 className="mb-2 font-medium">Thông tin</h2>
           <dl className="divide-y">
-            <Item k="Điện thoại">{g.phone ? <a className="underline" href={`tel:${g.phone}`}>{g.phone}</a> : '–'}</Item>
+            <Item k="Điện thoại">{g.phone ? <a className={`${ui.rowLink} -my-2`} href={`tel:${g.phone}`}>{g.phone}</a> : '–'}</Item>
             <Item k="Email"><span className="break-all">{g.email ?? '–'}</span></Item>
             <Item k="Quốc tịch">{g.nationality ?? '–'}</Item>
             <Item k="Ngày sinh">{g.dateOfBirth ? dmy(g.dateOfBirth) : '–'}</Item>

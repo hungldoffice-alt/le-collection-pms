@@ -26,7 +26,7 @@ export default async function PositionsPage(props: { searchParams: Promise<SP> }
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const canEdit = isAdmin || !!me.perms?.some((p) => p.codes.includes('SYS.USER'));
   if (!canEdit && !me.roles.some((r) => r.role === 'MANAGER' || r.role === 'VIEWER'))
-    return <EmptyState title="Bạn chưa được cấp quyền xem phân quyền" description="Liên hệ bộ phận CNTT hoặc quản trị hệ thống." action={<Link className="underline" href="/">Về trang chủ</Link>} />;
+    return <EmptyState title="Bạn chưa được cấp quyền xem phân quyền" description="Liên hệ bộ phận CNTT hoặc quản trị hệ thống." action={<Link className={ui.ghost} href="/">Về trang chủ</Link>} />;
   const tab: Tab = (TABS.some(([k]) => k === sp.tab) ? sp.tab : 'matrix') as Tab;
   const depts = [...new Set(positions.map((p) => p.department))];
   const dept = depts.includes(sp.dept ?? '') ? sp.dept! : depts[0] ?? '';

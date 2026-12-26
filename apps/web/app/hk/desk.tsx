@@ -272,7 +272,7 @@ export function HkDesk({ board, propertyId, onlyMine, initialView, initialFilter
       {err && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{err}</p>}
 
       {rooms.length === 0 ? (
-        <EmptyState title={onlyMine ? 'Hôm nay chưa có phòng nào giao cho bạn' : 'Không có phòng cần xử lý'} description={onlyMine ? 'Xem tất cả phòng để nhận thêm việc, hoặc báo trưởng bộ phận phân công.' : undefined} />
+        <EmptyState title={onlyMine ? 'Hôm nay chưa có phòng nào giao cho bạn' : 'Không có phòng cần xử lý'} description={onlyMine ? 'Xem tất cả phòng để nhận thêm việc, hoặc báo trưởng bộ phận phân công.' : undefined} action={onlyMine ? <Link href={scope(true)} className={ui.ghost}>Xem tất cả phòng</Link> : undefined} />
       ) : shown.length === 0 ? (
         <EmptyState title="Không có phòng nào khớp bộ lọc" />
       ) : view === 'grid' ? (

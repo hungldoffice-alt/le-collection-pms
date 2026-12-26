@@ -88,7 +88,7 @@ export default async function StatutoryCalendarPage(props0: { searchParams: Prom
       {rows.length === 0 ? <EmptyState title={showAll ? 'Chưa có kỳ nghĩa vụ trong khoảng này' : 'Không còn kỳ nào đang mở'} /> : months.map((m) => (
         <section key={m} className="space-y-1">
           <h2 className="text-sm font-semibold text-muted-foreground">Hạn trong tháng {fmtMonth(m)}</h2>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
               <tr><th className="w-28 py-1">Hạn</th><th>Nghĩa vụ</th>{multi && <th>Pháp nhân</th>}<th>Tình trạng</th><th className="w-[22rem]"><span className="sr-only">Thao tác</span></th></tr>
             </thead>
@@ -116,7 +116,7 @@ export default async function StatutoryCalendarPage(props0: { searchParams: Prom
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
       ))}
 
@@ -124,7 +124,7 @@ export default async function StatutoryCalendarPage(props0: { searchParams: Prom
         <h2 className="font-semibold">Giấy phép bắt buộc sắp hết hạn</h2>
         <p className="text-sm text-muted-foreground">An ninh trật tự, PCCC, an toàn thực phẩm, công bố hợp quy nước đóng chai. Nhắc trước 60, 30, 15, 7, 3 ngày; gia hạn ở trang Giấy phép (cần số văn bản mới).</p>
         {cal.permits.length === 0 ? <p className={ui.empty}>Không có giấy phép nào hết hạn trong khoảng này.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th>Loại</th><th>Giấy phép</th><th>Hết hạn</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {cal.permits.map((d) => (
@@ -137,9 +137,9 @@ export default async function StatutoryCalendarPage(props0: { searchParams: Prom
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
-        <Link className="text-sm underline" href="/licenses">Mở Giấy phép, tài sản số</Link>
+        <Link className={`${ui.link} -ml-2`} href="/licenses">Mở Giấy phép, tài sản số</Link>
       </section>
 
       <section className="space-y-3">

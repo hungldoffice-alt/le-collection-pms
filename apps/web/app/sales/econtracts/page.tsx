@@ -83,9 +83,9 @@ export default async function EContractsPage(props0: { searchParams: Promise<{ p
                 {c.caProviderLabel ? ` · ${c.caProviderLabel}` : ''}
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
-                {c.draftSha256 && <a className="underline" href={`/sales/econtracts/file?id=${c.id}&step=draft`}>Bản nháp ({shortHash(c.draftSha256)})</a>}
-                {c.counterpartySha256 && <a className="underline" href={`/sales/econtracts/file?id=${c.id}&step=counterparty`}>Đối tác đã ký: {c.counterpartySignatures} chữ ký{c.counterpartySignedAt ? `, ký lúc ${fmtDateTime(c.counterpartySignedAt)}` : ''}{c.counterpartySignerName ? `, ${c.counterpartySignerName}` : ''} ({shortHash(c.counterpartySha256)})</a>}
-                {c.internalSha256 && <a className="underline" href={`/sales/econtracts/file?id=${c.id}&step=internal`}>Bản ký đủ: {c.internalSignatures} chữ ký{c.internalSignedAt ? `, ký số lúc ${fmtDateTime(c.internalSignedAt)}` : ''}{c.internalSignerName ? `, ${c.internalSignerName}` : ''} ({shortHash(c.internalSha256)})</a>}
+                {c.draftSha256 && <a className={ui.rowLink} href={`/sales/econtracts/file?id=${c.id}&step=draft`}>Bản nháp ({shortHash(c.draftSha256)})</a>}
+                {c.counterpartySha256 && <a className={ui.rowLink} href={`/sales/econtracts/file?id=${c.id}&step=counterparty`}>Đối tác đã ký: {c.counterpartySignatures} chữ ký{c.counterpartySignedAt ? `, ký lúc ${fmtDateTime(c.counterpartySignedAt)}` : ''}{c.counterpartySignerName ? `, ${c.counterpartySignerName}` : ''} ({shortHash(c.counterpartySha256)})</a>}
+                {c.internalSha256 && <a className={ui.rowLink} href={`/sales/econtracts/file?id=${c.id}&step=internal`}>Bản ký đủ: {c.internalSignatures} chữ ký{c.internalSignedAt ? `, ký số lúc ${fmtDateTime(c.internalSignedAt)}` : ''}{c.internalSignerName ? `, ${c.internalSignerName}` : ''} ({shortHash(c.internalSha256)})</a>}
                 {c.voidReason && <span className="text-muted-foreground">Huỷ: {c.voidReason}</span>}
               </div>
               <RowActions c={c} canEdit={canEdit} canSign={canSign} />

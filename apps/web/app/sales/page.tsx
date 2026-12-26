@@ -157,8 +157,8 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Link href={`/sales/contracts/${c.id}/allotment`} className="text-xs text-primary underline-offset-2 hover:underline">Quỹ phòng</Link>
-                <Link href={`/sales/contracts/${c.id}`} className="text-xs text-primary underline-offset-2 hover:underline">FOC, thưởng sản lượng</Link>
+                <Link href={`/sales/contracts/${c.id}/allotment`} className={ui.link}>Quỹ phòng</Link>
+                <Link href={`/sales/contracts/${c.id}`} className={ui.link}>FOC, thưởng sản lượng</Link>
                 {!c.isActive && c.econtractRequiredAt ? <Link href={`/sales/econtracts?property=${pid}`} className="rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning">Chờ hợp đồng điện tử ký đủ</Link> : canSell && <ContractToggle id={c.id} code={c.code} agent={c.agent.name} kind={c.allotmentKind} active={c.isActive} />}
               </div>
             </div>
@@ -191,7 +191,7 @@ async function Agents({ canSell }: { canSell: boolean }) {
   const exp = new Map((exposure?.items ?? []).map((x) => [x.id, x]));
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+      <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
         <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Mã</th><th>Tên</th><th>Loại</th><th>MST</th><th>Liên hệ</th><th>Hạn thanh toán</th>{exposure && <th className="min-w-36">Dư nợ / hạn mức</th>}<th>HĐ / đặt phòng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {agents.map((a) => (
@@ -209,7 +209,7 @@ async function Agents({ canSell }: { canSell: boolean }) {
           ))}
           {agents.length === 0 && <tr><td colSpan={exposure ? 9 : 8} className="py-4 text-muted-foreground">Chưa có đối tác.</td></tr>}
         </tbody>
-      </table>
+      </table></div>
       {canSell && <AgentForm />}
     </div>
   );

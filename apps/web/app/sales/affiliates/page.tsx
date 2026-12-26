@@ -168,7 +168,7 @@ export default async function AffiliatesPage(
             </div>
           </div>
           {wh.rows.length === 0 ? <p className="text-sm text-muted-foreground">Tháng này chưa chi hoa hồng nào.</p> : (
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày chi</th><th>Người nhận</th><th>Mã số thuế</th><th className="text-right">Thu nhập trả</th><th>Căn cứ</th><th className="text-right">Đã khấu trừ</th><th>Chứng từ</th></tr></thead>
               <tbody>
                 {wh.rows.map((r) => (
@@ -184,7 +184,7 @@ export default async function AffiliatesPage(
                 ))}
                 <tr className="border-t-2 border-border font-medium"><td className="py-1.5" colSpan={3}>Cộng {wh.totals.payees} người</td><td className="text-right tabular-nums">{vnd(wh.totals.gross)}</td><td /><td className="text-right tabular-nums">{vnd(wh.totals.withheld)}</td><td /></tr>
               </tbody>
-            </table>
+            </table></div>
           )}
           <p className="text-xs text-muted-foreground">Ngưỡng khấu trừ 10% với cá nhân cư trú không ký hợp đồng lao động: từ 5 triệu đồng mỗi lần chi, áp dụng từ 01/07/2026 theo Nghị định 253/2026/NĐ-CP (trước đó 2 triệu). Không cư trú: 20% mọi khoản. Thuế đã khấu trừ ghi Có 3335, kê khai theo tháng hoặc quý cùng tờ khai 05/KK-TNCN.</p>
         </section>

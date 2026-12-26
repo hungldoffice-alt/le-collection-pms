@@ -201,12 +201,12 @@ function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: str
                 // ô trống: bấm để tạo đặt phòng cho đúng phòng, từ ngày bấm (không trước ngày kinh doanh)
                 const start = bd && d < bd ? bd : d;
                 return (
-                  <td key={d} colSpan={s.span} className={cn('h-11 border-b border-l p-0 sm:h-10', st.cls, today && 'bg-primary/5')}>
+                  <td key={d} colSpan={s.span} className={cn('h-12 border-b border-l p-0 sm:h-10', st.cls, today && 'bg-primary/5')}>
                     <Link href={`/reservations/new?property=${pid}&room=${r.id}&checkIn=${start}&checkOut=${addDays(start, 1)}`} aria-label={`Đặt phòng ${r.number} từ ${dmy(start)}`} title={`Đặt phòng ${r.number} từ ${dmy(start)}`} className="block h-full w-full hover:bg-primary/10 focus-visible:bg-primary/10" />
                   </td>
                 );
               }
-              return <td key={d} colSpan={s.span} title={st.label} className={cn('h-11 border-b border-l sm:h-10', st.cls, today && s.state === 'FREE' && 'bg-primary/5')} />;
+              return <td key={d} colSpan={s.span} title={st.label} className={cn('h-12 border-b border-l sm:h-10', st.cls, today && s.state === 'FREE' && 'bg-primary/5')} />;
             }
             const res = s.reservation;
             const cut = { left: res.checkIn < d, right: res.checkOut > addDays(dates[s.start + s.span - 1], 1) };
@@ -216,7 +216,7 @@ function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: str
             const look =
               res.status === 'CHECKED_IN' ? ps.solid : res.status === 'CHECKED_OUT' ? 'bg-muted text-muted-foreground' : cn(ps.soft, ps.border, 'border-l-4 text-foreground');
             return (
-              <td key={d} colSpan={s.span} className={cn('h-11 border-b border-l p-0.5 sm:h-10', today && 'bg-primary/5')}>
+              <td key={d} colSpan={s.span} className={cn('h-12 border-b border-l px-0.5 py-px sm:h-10 sm:p-0.5', today && 'bg-primary/5')}>
                 <Link href={`/reservations/${res.id}`} draggable={false} data-find={plainText(`${res.guest} ${res.code} ${res.source}`)} {...drag} title={movable ? `${tip}\nGiữ và kéo sang phòng khác để đổi phòng` : tip} aria-label={tip.replace(/\n/g, '. ')} className={cn('flex h-full min-w-0 flex-col justify-center overflow-hidden px-1.5 leading-tight transition-opacity hover:brightness-95 group-data-[finding]/tape:opacity-30 data-[found]:!opacity-100 data-[found=current]:ring-[3px] data-[found=current]:ring-gold group-has-[th[data-found]]/row:!opacity-100 data-[dragging]:opacity-50 data-[dragging]:ring-2 data-[dragging]:ring-primary', movable && 'cursor-grab select-none [-webkit-touch-callout:none]', look, cut.left ? 'rounded-r-md' : 'rounded-md', cut.right && 'rounded-r-none')}>
                   <span className="truncate font-medium">{cut.left && '‹ '}{shortName(res.guest)}</span>
                   {s.span > 1 && <span className="hidden truncate text-2xs opacity-80 sm:block">{shortSource(res.source)} · {res.pax} khách</span>}

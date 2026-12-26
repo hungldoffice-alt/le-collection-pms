@@ -26,12 +26,12 @@ export default async function ConfigPage(props0: { searchParams: Promise<{ prope
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Cấu hình phòng" description="Hạng phòng, giá công bố và danh sách phòng. Mọi thay đổi được ghi vào Nhật ký hệ thống." actions={cfg && canEdit ? <RoomTypeDialog propertyId={pid!} /> : undefined} />
+      <PageHeader title="Cấu hình phòng" description="Hạng phòng, giá công bố và danh sách phòng. Mọi thay đổi được ghi vào Nhật ký hệ thống." add={cfg && canEdit && cfg.roomTypes.length > 0 ? <RoomTypeDialog propertyId={pid!} /> : undefined} />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/admin/config?property=${id}`} />}
       {!cfg ? (
         <EmptyState title="Không xem được cấu hình cơ sở này" description="Cần vai trò quản lý tại cơ sở." />
       ) : cfg.roomTypes.length === 0 ? (
-        <EmptyState title="Cơ sở chưa có hạng phòng" description="Thêm hạng phòng trước, sau đó thêm phòng vào từng hạng." />
+        <EmptyState title="Cơ sở chưa có hạng phòng" description="Thêm hạng phòng trước, sau đó thêm phòng vào từng hạng." action={canEdit ? <RoomTypeDialog propertyId={pid!} /> : undefined} />
       ) : (
         <ul className="space-y-3">
           {cfg.roomTypes.map((t) => {

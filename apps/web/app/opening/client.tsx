@@ -99,7 +99,7 @@ export function RampEditor({ pid, stages, businessDate }: { pid: string; stages:
   const valid = rows.every((r) => r.fromDate && Number(r.capPct) >= 1 && Number(r.capPct) <= 100);
   return (
     <div className="space-y-2 text-sm">
-      <table className="w-full max-w-2xl [&_td]:px-2 [&_th]:px-2">
+      <div className="overflow-x-auto max-w-2xl"><table className="w-full [&_td]:px-2 [&_th]:px-2">
         <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Từ đêm</th><th className="text-right">% phòng mở bán</th><th>Ghi chú</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
@@ -111,7 +111,7 @@ export function RampEditor({ pid, stages, businessDate }: { pid: string; stages:
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <div className="flex flex-wrap gap-2">
         <button className={ui.small} onClick={() => setRows((x) => [...x, { fromDate: businessDate, capPct: '100', note: '', locked: false }])}>Thêm giai đoạn</button>
         {!stages.length && <button className={ui.small} onClick={preset}>Gợi ý 30% → 60% → 100%</button>}

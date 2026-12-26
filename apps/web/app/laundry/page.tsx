@@ -68,7 +68,7 @@ export default async function LaundryPage(
             <summary className="cursor-pointer font-medium">Khách sỉ ({clients.length})</summary>
             <div className="mt-2 space-y-2">
               {canPlant && <AddSheet label="Thêm khách sỉ"><ClientForm pid={pid} /></AddSheet>}
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Tên</th><th>Mã số thuế</th><th>Liên hệ</th><th className="text-right">Hạn khiếu nại</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
                   {clients.map((c) => (
@@ -78,7 +78,7 @@ export default async function LaundryPage(
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           </details>
         </section>
@@ -123,7 +123,7 @@ function OrderRow({ o, batches, canPlant, canValet, isMgr }: { o: LaundryOrder; 
       <div className="text-xs text-muted-foreground">
         Nhận {fmtDateTime(o.receivedAt)} ({o.receivedBy}){o.dueAt ? ` · hạn trả ${fmtDateTime(o.dueAt)}` : ''}{o.batch ? ` · mẻ ${o.batch.batchNo}` : ''}{o.deliveredAt ? ` · giao ${fmtDateTime(o.deliveredAt)} (${o.deliveredBy})` : ''}{o.signoffName ? ` · người nhận ký: ${o.signoffName}` : ''}{o.cancelReason ? ` · huỷ: ${o.cancelReason}` : ''}{o.note ? ` · ${o.note}` : ''}
       </div>
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <tbody>
           {o.items.map((it) => (
             <tr key={it.id} className="border-t border-border/60 align-top">
@@ -139,8 +139,8 @@ function OrderRow({ o, batches, canPlant, canValet, isMgr }: { o: LaundryOrder; 
             </tr>
           ))}
         </tbody>
-      </table>
-      {o.signoffMediaId && <a className="text-xs underline" href={`/laundry/photo?id=${o.id}&media=${o.signoffMediaId}`} target="_blank" rel="noreferrer">Xem chữ ký nhận</a>}
+      </table></div>
+      {o.signoffMediaId && <a className={`${ui.link} -ml-2`} href={`/laundry/photo?id=${o.id}&media=${o.signoffMediaId}`} target="_blank" rel="noreferrer">Xem chữ ký nhận</a>}
       {o.claims.length > 0 && <div className="text-xs text-muted-foreground">Khiếu nại: {o.claims.map((c) => `${c.claimNo} (${CLAIM_STATUS_LABEL[c.status] ?? c.status})`).join(', ')}</div>}
       <div className="flex flex-wrap items-center gap-2">
         <OrderActions o={o} batches={batches} canPlant={canPlant} canValet={canValet} isMgr={isMgr} />

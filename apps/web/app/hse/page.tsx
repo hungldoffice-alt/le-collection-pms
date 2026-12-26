@@ -72,7 +72,7 @@ export default async function HsePage(
       <PageHeader title="An toàn lao động" description="Mọi nhân viên báo được sự cố và việc suýt xảy ra tai nạn. Nhân sự, quản lý theo dõi giấy khám sức khoẻ, tập huấn an toàn thực phẩm, người trực PCCC / cứu hộ mỗi ca, phiếu an toàn hoá chất và đồ bảo hộ." />
       <PropertyChips items={mine.map((p) => ({ id: p.id, name: p.name }))} active={pid} href={(id) => `/hse?property=${id}&tab=${tab}`} />
       <nav aria-label="Trang con" className="flex flex-wrap gap-1 border-b border-border text-sm">
-        {tabs.map(([k, label]) => <Link key={k} href={`/hse?property=${pid}&tab=${k}`} className={cn('-mb-px border-b-2 px-3 py-2', k === tab ? 'border-primary font-medium' : 'border-transparent text-muted-foreground')}>{label}</Link>)}
+        {tabs.map(([k, label]) => <Link key={k} href={`/hse?property=${pid}&tab=${k}`} className={cn('-mb-px inline-flex min-h-11 items-center border-b-2 px-3', k === tab ? 'border-primary font-medium' : 'border-transparent text-muted-foreground')}>{label}</Link>)}
       </nav>
 
       {tab === 'incidents' && (
@@ -86,10 +86,10 @@ export default async function HsePage(
             <section className="space-y-2">
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-base font-semibold">{incidents.canManage ? 'Sổ sự cố của cơ sở' : 'Báo cáo của tôi'}</h2>
-                <Link className="text-sm underline" href={href({ status: searchParams.status === 'all' ? undefined : 'all' })}>{searchParams.status === 'all' ? 'Chỉ xem sự cố chưa đóng' : 'Xem cả sự cố đã đóng'}</Link>
+                <Link className={ui.link} href={href({ status: searchParams.status === 'all' ? undefined : 'all' })}>{searchParams.status === 'all' ? 'Chỉ xem sự cố chưa đóng' : 'Xem cả sự cố đã đóng'}</Link>
               </div>
               {!incidents.rows.length ? <p className={ui.empty}>Chưa có sự cố nào.</p> : (
-                <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+                <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                   <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Lúc</th><th>Loại</th><th>Nơi xảy ra</th>{incidents.canManage && <th className="text-right">Người bị nạn</th>}{incidents.canManage && <th className="text-right">Ngày nghỉ</th>}<th className="text-right">Hành động</th><th>Trạng thái</th></tr></thead>
                   <tbody>
                     {incidents.rows.map((r) => (
@@ -105,7 +105,7 @@ export default async function HsePage(
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               )}
             </section>
             {report && <PeriodReport report={report} year={year} half={half} href={href} />}
@@ -173,14 +173,14 @@ export default async function HsePage(
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-base font-semibold">Ca theo lịch xếp ca từ {fmtDate(coverage.from)}</h2>
-              <Link className="text-sm underline" href={href({ all: searchParams.all ? undefined : '1' })}>{searchParams.all ? 'Chỉ xem ca thiếu' : 'Xem tất cả ca'}</Link>
+              <Link className={ui.link} href={href({ all: searchParams.all ? undefined : '1' })}>{searchParams.all ? 'Chỉ xem ca thiếu' : 'Xem tất cả ca'}</Link>
             </div>
             {(() => {
               const cells = coverage.cells.filter((c) => searchParams.all || c.covered < c.required);
               if (!coverage.rules.some((r) => r.isActive)) return null;
               if (!cells.length) return <p className="text-sm text-success">Các ca đã xếp đều đủ người có chứng chỉ còn hạn.</p>;
               return (
-                <table className="w-full max-w-4xl text-sm [&_td]:px-2 [&_th]:px-2">
+                <div className="overflow-x-auto max-w-4xl"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                   <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Ca</th><th>Vai trò</th><th className="text-right">Cần</th><th className="text-right">Có chứng chỉ</th><th className="text-right">Người trong ca</th><th>Người trực</th></tr></thead>
                   <tbody>
                     {cells.map((c) => (
@@ -195,23 +195,23 @@ export default async function HsePage(
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               );
             })()}
           </div>
           <div className="space-y-2">
             <h2 className="text-base font-semibold">Người có chứng chỉ còn hạn</h2>
             {coverage.people.length ? (
-              <table className="w-full max-w-4xl text-sm [&_td]:px-2 [&_th]:px-2">
+              <div className="overflow-x-auto max-w-4xl"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Vai trò</th><th>Nhân viên</th><th>Bộ phận</th><th>Số chứng chỉ</th><th>Hết hạn</th></tr></thead>
                 <tbody>{coverage.people.map((p) => <tr key={p.id} className="border-t border-border"><td className="py-1">{L(SAFETY_ROLE_LABEL, p.role)}</td><td>{p.code}: {p.fullName}</td><td>{dept(p.department)}</td><td>{p.certificateNo ?? '—'}</td><td>{p.expiresOn ? fmtDate(p.expiresOn) : '—'}</td></tr>)}</tbody>
-              </table>
+              </table></div>
             ) : <p className={ui.empty}>Chưa ghi chứng chỉ PCCC, cứu hộ hay sơ cứu nào. Ghi ở thẻ Giấy sức khoẻ, chứng chỉ.</p>}
           </div>
           <div className="space-y-2">
             <h2 className="text-base font-semibold">Diễn tập</h2>
             {coverage.recentDrills.length > 0 && (
-              <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+              <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Loại</th><th className="text-right">Phút</th><th className="text-right">Người</th><th>Tình huống, nhận xét</th><th>Người ghi</th></tr></thead>
                 <tbody>{coverage.recentDrills.map((d) => (
                   <tr key={d.id} className="border-t border-border align-top">
@@ -220,7 +220,7 @@ export default async function HsePage(
                     <td className="max-w-[24rem] whitespace-normal text-xs">{d.scenario}{d.findings && <div className="text-muted-foreground">Nhận xét: {d.findings}</div>}</td><td className="text-xs">{d.createdBy}</td>
                   </tr>
                 ))}</tbody>
-              </table>
+              </table></div>
             )}
             {perm('HSE.SAFETY', pid) && <div className="rounded-md border border-border p-3"><AddSheet label="Ghi buổi diễn tập"><DrillForm pid={pid} today={today} people={people} /></AddSheet></div>}
           </div>
@@ -244,10 +244,10 @@ export default async function HsePage(
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-base font-semibold">Phiếu an toàn hoá chất (SDS)</h2>
-              <Link className="text-sm underline" href={href({ all: searchParams.all ? undefined : '1' })}>{searchParams.all ? 'Chỉ xem phiếu đang dùng' : 'Xem cả phiếu đã ngừng'}</Link>
+              <Link className={ui.link} href={href({ all: searchParams.all ? undefined : '1' })}>{searchParams.all ? 'Chỉ xem phiếu đang dùng' : 'Xem cả phiếu đã ngừng'}</Link>
             </div>
             {chem.sheets.length ? (
-              <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+              <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Hoá chất</th><th>Nguy hại</th><th>Khu dùng</th><th>Đồ bảo hộ</th><th>Soát xét</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>{chem.sheets.map((s) => (
                   <tr key={s.id} className={cn('border-t border-border align-top', s.withdrawnAt && 'opacity-60')}>
@@ -265,7 +265,7 @@ export default async function HsePage(
                     <td className="text-right">{!s.withdrawnAt && perm('HSE.CHEM', pid) && <WithdrawSds id={s.id} name={s.name} />}</td>
                   </tr>
                 ))}</tbody>
-              </table>
+              </table></div>
             ) : <p className={ui.empty}>Chưa có phiếu an toàn hoá chất nào.</p>}
             {perm('HSE.CHEM', pid) && <div className="rounded-md border border-border p-3"><h3 className="mb-2 text-sm font-semibold">Thêm phiếu</h3><SdsForm pid={pid} today={today} unlisted={chem.unlisted} /></div>}
           </div>
@@ -273,7 +273,7 @@ export default async function HsePage(
             <h2 className="text-base font-semibold">Đồ bảo hộ theo người</h2>
             <p className="text-xs text-muted-foreground">Đồ bảo hộ bắt buộc của mỗi người lấy từ các phiếu an toàn của khu bộ phận họ dùng hoá chất (buồng phòng, giặt là, kỹ thuật và hồ bơi, xưởng nước, bếp, spa). Hạn thay theo loại đồ: găng tay hoá chất 1 tháng, mặt nạ phòng độc 6 tháng, kính và ủng 12 tháng.</p>
             {chem.ppe.some((r) => r.items.length) ? (
-              <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+              <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Nhân viên</th><th>Bộ phận</th><th>Đồ bảo hộ</th></tr></thead>
                 <tbody>{chem.ppe.filter((r) => r.items.length).map((r) => (
                   <tr key={r.id} className={cn('border-t border-border align-top', r.missing > 0 && 'bg-warning/5')}>
@@ -281,7 +281,7 @@ export default async function HsePage(
                     <td><div className="flex flex-wrap gap-1">{r.items.map((i) => <Badge key={i.type} variant={STATE_VARIANT[i.state]} title={i.dueOn ? `Hạn thay ${fmtDate(i.dueOn)}` : undefined}>{i.label}: {PPE_STATE_LABEL[i.state]}</Badge>)}</div></td>
                   </tr>
                 ))}</tbody>
-              </table>
+              </table></div>
             ) : <p className={ui.empty}>Chưa có nhân viên nào cần đồ bảo hộ theo phiếu an toàn đang dùng.</p>}
             {perm('HSE.CHEM', pid) && chem.ppe.length > 0 && <div className="rounded-md border border-border p-3"><h3 className="mb-2 text-sm font-semibold">Ghi cấp phát</h3><PpeIssueForm pid={pid} today={today} rows={chem.ppe} /></div>}
           </div>
@@ -299,7 +299,7 @@ function IncidentDetail({ inc, today, people, manage, back }: { inc: IncidentVie
         <h2 className="text-base font-semibold">{inc.code}: {L(INCIDENT_KIND_LABEL, inc.kind)}</h2>
         {inc.severity && <Badge variant={inc.severity === 'MINOR' ? 'outline' : 'destructive'}>{L(INJURY_SEVERITY_LABEL, inc.severity)}</Badge>}
         <Badge variant={INC_VARIANT[inc.status] ?? 'outline'}>{L(INCIDENT_STATUS_LABEL, inc.status)}</Badge>
-        <Link href={back} className="ml-auto text-sm underline">Đóng</Link>
+        <Link href={back} className={`${ui.link} ml-auto`}>Đóng</Link>
       </div>
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
         <div><dt className="inline text-muted-foreground">Lúc: </dt><dd className="inline">{fmtDateTime(inc.occurredAt)}</dd></div>
@@ -321,7 +321,7 @@ function IncidentDetail({ inc, today, people, manage, back }: { inc: IncidentVie
           <div className="space-y-2 border-t border-border pt-3">
             <h3 className="text-sm font-semibold">Hành động khắc phục, phòng ngừa</h3>
             {(inc.actions ?? []).length ? (
-              <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+              <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Việc</th><th>Người làm</th><th>Hạn</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>{(inc.actions ?? []).map((a) => (
                   <tr key={a.id} className="border-t border-border align-top">
@@ -332,7 +332,7 @@ function IncidentDetail({ inc, today, people, manage, back }: { inc: IncidentVie
                     <td className="text-right">{manage && !closed && (a.status === 'OPEN' ? <ActionDone id={a.id} /> : a.status === 'DONE' ? <ActionVerify id={a.id} label={a.description} doneBy={a.doneBy} /> : null)}</td>
                   </tr>
                 ))}</tbody>
-              </table>
+              </table></div>
             ) : <p className={ui.empty}>Chưa có hành động.</p>}
             {manage && !closed && <ActionForm id={inc.id} today={today} />}
           </div>
@@ -385,12 +385,12 @@ function PeriodReport({ report, year, half, href }: { report: IncidentReport; ye
       </div>
       <p className="text-xs text-muted-foreground">Theo loại: {Object.entries(report.byKind).map(([k, n]) => `${L(INCIDENT_KIND_LABEL, k)} ${n}`).join(', ') || 'không có'}.</p>
       {report.rows.length > 0 && (
-        <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+        <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Lúc</th><th>Loại</th><th>Mức độ</th><th className="text-right">Người</th><th className="text-right">Ngày nghỉ</th><th>Nguyên nhân</th><th>Trạng thái</th></tr></thead>
           <tbody>{report.rows.map((r) => (
             <tr key={r.code} className="border-t border-border"><td className="py-1">{r.code}</td><td className="whitespace-nowrap">{fmtDateTime(r.occurredAt)}</td><td>{r.kind}</td><td>{L(INJURY_SEVERITY_LABEL, r.severity)}</td><td className="text-right tabular-nums">{r.injuredCount}</td><td className="text-right tabular-nums">{r.daysLost}</td><td>{L(ROOT_CAUSE_LABEL, r.rootCauseCategory)}</td><td>{L(INCIDENT_STATUS_LABEL, r.status)}</td></tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
     </section>
   );

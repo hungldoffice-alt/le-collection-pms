@@ -42,7 +42,7 @@ export default async function ChannelsPage(props0: { searchParams: Promise<{ pro
       <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
         <PropertyGate name="property"><select name="property" defaultValue={pid} aria-label="Cơ sở" className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <ScanButton pid={pid} />
-        <a href={`/revenue/channel-mix?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Tỉ trọng doanh thu theo kênh</a>
+        <a href={`/revenue/channel-mix?property=${pid}`} className={ui.link}>Tỉ trọng doanh thu theo kênh</a>
       </FilterForm>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -117,7 +117,7 @@ export default async function ChannelsPage(props0: { searchParams: Promise<{ pro
         <h2 className="font-medium">Đặt phòng nhận từ kênh đang đóng (30 ngày qua trở đi)</h2>
         {board.leaks.length === 0 ? <p className={ui.empty}>Không có.</p> : (
           <ul className="divide-y text-sm">
-            {board.leaks.map((r) => <li key={r.id} className="flex flex-wrap justify-between gap-2 py-1.5"><Link className="underline" href={`/reservations/${r.id}`}>{r.code}</Link><span className="text-muted-foreground">{r.channel} · {fmtDate(r.checkIn)} → {fmtDate(r.checkOut)} · nhập {fmtDateTime(r.createdAt)} bởi {r.createdBy ?? '—'}</span></li>)}
+            {board.leaks.map((r) => <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5"><Link className={`${ui.rowLink} -my-1.5`} href={`/reservations/${r.id}`}>{r.code}</Link><span className="text-muted-foreground">{r.channel} · {fmtDate(r.checkIn)} → {fmtDate(r.checkOut)} · nhập {fmtDateTime(r.createdAt)} bởi {r.createdBy ?? '—'}</span></li>)}
           </ul>
         )}
       </section>

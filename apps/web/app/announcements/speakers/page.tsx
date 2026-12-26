@@ -27,7 +27,7 @@ export default async function SpeakersPage(props0: { searchParams: Promise<{ pro
       <PageHeader
         title="Máy loa thông báo"
         description="Máy làm loa không đăng nhập tài khoản nhân viên: máy tự xin mã 6 số, bạn nhập mã ở đây để nhận máy về cơ sở. Máy chỉ nghe được thông báo của chính nó."
-        actions={<Link href={`/announcements?property=${pid}`} className="text-sm font-medium text-primary underline-offset-2 hover:underline">Phát thông báo</Link>}
+        actions={<Link href={`/announcements?property=${pid}`} className={ui.link}>Phát thông báo</Link>}
       />
       {mine.length > 1 && (
         <FilterForm className="flex flex-wrap items-center gap-2 text-sm">

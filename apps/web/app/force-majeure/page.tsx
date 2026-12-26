@@ -67,7 +67,7 @@ export default async function ForceMajeurePage(props0: { searchParams: Promise<{
       <section className="space-y-2">
         <h2 className="font-medium">Thao tác trong năm</h2>
         {acts.length === 0 ? <p className={ui.empty}>Chưa có thao tác nào.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Lúc</th><th>Sự kiện</th><th>Thao tác</th><th>Đặt phòng</th><th className="text-right">Số tiền</th><th>Lý do</th><th>Người làm</th></tr></thead>
             <tbody>
               {acts.map((a) => (
@@ -76,7 +76,7 @@ export default async function ForceMajeurePage(props0: { searchParams: Promise<{
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>

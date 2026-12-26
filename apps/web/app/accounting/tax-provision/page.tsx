@@ -66,11 +66,11 @@ export default async function TaxProvisionPage(props0: { searchParams: Promise<{
         {v.entities.length > 1 && v.entities.map((e) => (
           <Link key={e.entityKey} href={base(v.fiscalYear, e.entityKey)} className={cn('rounded-full border px-3 py-1', e.entityKey === v.entityKey ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')}>{e.name}</Link>
         ))}
-        <span className="ml-auto flex gap-2">
-          <Link className="underline" href={base(v.fiscalYear - 1)}>Năm {v.fiscalYear - 1}</Link>
-          <Link className="underline" href={base(v.fiscalYear + 1)}>Năm {v.fiscalYear + 1}</Link>
-          <Link className="underline" href="/accounting/statutory-calendar">Lịch nghĩa vụ</Link>
-          <Link className="underline" href="/accounting/cash-forecast">Dòng tiền 13 tuần</Link>
+        <span className="ml-auto flex flex-wrap items-center">
+          <Link className={ui.link} href={base(v.fiscalYear - 1)}>Năm {v.fiscalYear - 1}</Link>
+          <Link className={ui.link} href={base(v.fiscalYear + 1)}>Năm {v.fiscalYear + 1}</Link>
+          <Link className={ui.link} href="/accounting/statutory-calendar">Lịch nghĩa vụ</Link>
+          <Link className={ui.link} href="/accounting/cash-forecast">Dòng tiền 13 tuần</Link>
         </span>
       </div>
 
@@ -148,7 +148,7 @@ export default async function TaxProvisionPage(props0: { searchParams: Promise<{
             <div className="text-xs text-muted-foreground">Chi phí không được trừ tự cộng</div>
             <div className="text-xs">{v.cit.nonDeductible.invoices.count} hoá đơn trả tiền mặt từ ngưỡng: {money(v.cit.nonDeductible.invoices.amount)} ₫</div>
             <div className="text-xs">{v.cit.nonDeductible.localPurchases.count} bảng kê thu mua không được trừ: {money(v.cit.nonDeductible.localPurchases.amount)} ₫</div>
-            <Link className="text-xs underline" href={`/accounting/tax-audit`}>Xem chi tiết ở gói đối chiếu thuế</Link>
+            <Link className={`${ui.link} -ml-2`} href={`/accounting/tax-audit`}>Xem chi tiết ở gói đối chiếu thuế</Link>
           </div>
         </div>
       </section>

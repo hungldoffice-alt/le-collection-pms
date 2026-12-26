@@ -39,7 +39,7 @@ export default async function ReviewsPage(props0: { searchParams: Promise<{ prop
       <PageHeader title="Đánh giá khách" description="Ghi nhận đánh giá từ Google, OTA, khảo sát. Điểm dưới 4/5 hoặc nhắc tới an toàn, vệ sinh thì phản hồi phải được quản lý duyệt. Hệ thống không tự đăng lên kênh." add={<AddSheet variant="primary" label="Ghi đánh giá"><AddReviewForm pid={pid} /></AddSheet>} />
       <MergedTabs me={me} group="reputation" active="/reviews" property={pid} />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/reviews?property=${id}`} />}
-      <Link href={`/reviews/hub?property=${pid}`} className="text-sm text-primary underline underline-offset-4">Trung tâm danh tiếng: chủ đề, khách đánh giá thấp cần liên hệ</Link>
+      <Link href={`/reviews/hub?property=${pid}`} className={`${ui.link} -ml-2`}>Trung tâm danh tiếng: chủ đề, khách đánh giá thấp cần liên hệ</Link>
       <div className="flex flex-wrap gap-3 text-sm">
         {data.bySource.map((s) => <span key={s.source} className="rounded-md border border-border px-2 py-1">{SOURCES[s.source]?.label ?? s.source}: <b>{s.avg ?? '–'}</b>/5 ({s.count})</span>)}
         {data.pending > 0 && <a href={href('PENDING_MANAGER_APPROVAL')} className="rounded-md border border-warning px-2 py-1 text-warning">{data.pending} phản hồi chờ duyệt</a>}

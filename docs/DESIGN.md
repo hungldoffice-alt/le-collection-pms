@@ -88,10 +88,13 @@ Trạng thái đặt phòng, folio, chứng từ: `<StatusBadge status="CHECKED_
 - **Thanh điều hướng đáy** (`BottomNav`, dưới `lg`): Tổng quan, Lịch phòng, Buồng phòng, Nhà hàng, Thêm. "Thêm" mở bottom sheet chứa các mục còn lại. Từ `lg` trở lên dùng `TopNav` trên đầu (7 mục + menu "Thêm").
 - **Nút chính ở đáy**: đặt trong `<ActionBar>`, dính ngay trên thanh đáy trên điện thoại, trở về dòng nút thường từ `sm`. `PageHeader.actions` bị ẩn trên điện thoại nên hành động chính không được chỉ nằm ở đó.
 - **Vùng chạm tối thiểu 44×44px** (Apple HIG; Android 48dp): quy tắc `@media (pointer: coarse)` trong `globals.css` áp cho mọi nút, liên kết dạng nút, ô nhập. Nút hành động một chạm (buồng phòng) dùng `size="touch"` (48px).
+- **Link**: link đứng riêng dùng `ui.link` (44px ở mọi thiết bị); link nằm trong một dòng danh sách hay dòng thông tin (mã chứng từ, số điện thoại, tệp đính kèm) dùng `ui.rowLink`, cao 44px trên màn hình cảm ứng và 24px với chuột để dòng không cao thêm trên máy tính. Link giữa câu văn và trong ô bảng để nguyên.
 - **Ô nhập chữ 16px** trên cảm ứng để iOS không tự phóng to. Dùng `inputMode="numeric"` cho số tiền, `autoCapitalize="none"` cho tên đăng nhập.
 - **Vùng an toàn**: `viewport-fit=cover` + `env(safe-area-inset-bottom)` cho thanh đáy, ActionBar, bottom sheet.
 - **Chip lọc cuộn ngang** trên điện thoại (`PropertyChips`), xuống dòng trên máy tính.
 - **Bảng rộng** cuộn ngang, cột đầu dính (`.scroll-table`), tràn sát mép màn hình (`-mx-4`).
+- **Mọi bảng đều nằm trong khung cuộn ngang** (`<div className="overflow-x-auto">` hoặc `.scroll-table`), kể cả bảng ít cột: lúc chưa có dữ liệu bảng vừa màn hình, có dữ liệu dài thì rộng hơn điện thoại và kéo cả trang rộng theo (thanh trên, thanh đáy, ngăn nhập lệch khỏi màn hình). Khung cuộn tự là khối chứa (`position: relative` trong `globals.css`) để chữ `sr-only` ở cột cuối không thoát khỏi khung. Bản in giao khách không bọc.
+- **Đo tràn ngang trên điện thoại**: so `document.documentElement.scrollWidth` với bề rộng màn hình đã đặt (vd 390). Không so với `innerWidth`, vì trình duyệt điện thoại (kể cả giả lập) nới `innerWidth` theo nội dung bị tràn nên phép so luôn ra 0.
 - **Giảm chuyển động** khi máy yêu cầu (`prefers-reduced-motion`). Chuyển động chỉ để trả lời thao tác: mở sheet, mở hộp thoại.
 - Trang dài có `padding-bottom` đủ cho thanh đáy + ActionBar (đã cấu hình trong `layout.tsx`).
 

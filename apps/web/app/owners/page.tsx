@@ -9,6 +9,7 @@ import { PrintButton } from '@/components/pms/print-button';
 import { loadPrintHeader, PrintLetterhead, SignatureBlock } from '@/components/pms/print-document';
 import { money } from '@/lib/format';
 import { OwnerContractForm, type OwnerContract } from './form';
+import { ui } from '@/lib/ui';
 
 type Settlement = {
   month: string; ownerNet: string; note: string;
@@ -46,8 +47,8 @@ export default async function OwnersPage(
                 <span className="font-medium">{c.ownerName}</span>
                 {c.contractNo && <span className="text-muted-foreground">HĐ {c.contractNo}</span>}
                 {!c.isActive && <span className="rounded bg-secondary px-1.5 text-xs">Ngừng</span>}
-                <a className="ml-auto text-primary underline-offset-2 hover:underline" href={href({ contract: c.id, month })}>Quyết toán</a>
-                <a className="text-primary underline-offset-2 hover:underline" href={href({ edit: c.id })}>Sửa</a>
+                <a className={`${ui.link} ml-auto`} href={href({ contract: c.id, month })}>Quyết toán</a>
+                <a className={ui.link} href={href({ edit: c.id })}>Sửa</a>
               </div>
               <div className="text-muted-foreground">
                 {fmtDate(c.startDate)} đến {c.endDate ? fmtDate(c.endDate) : 'không thời hạn'}. Phòng: {c.roomNumbers.length ? c.roomNumbers.join(', ') : 'cả cơ sở'}.
@@ -74,12 +75,12 @@ export default async function OwnersPage(
             <div className="rounded-lg border border-border p-3 text-sm print:border-0">
               <div className="hidden print:block">{head && <PrintLetterhead data={head} propertyId={pid} />}</div>
               <div className="mb-2 font-medium">Quyết toán chủ sở hữu {sel.ownerName}{sel.contractNo ? ` (HĐ ${sel.contractNo})` : ''}, tháng {month.slice(5)}/{month.slice(0, 4)}</div>
-              <table className="w-full">
+              <div className="overflow-x-auto"><table className="w-full">
                 <tbody>
                   {st.lines.map((l) => <tr key={l.key} className="border-t border-border"><td className="py-1">{l.label}</td><td className="text-right tabular-nums">{money(l.amount)}</td></tr>)}
                   <tr className="border-t-2 border-border font-semibold"><td className="py-1">Chủ sở hữu nhận</td><td className="text-right tabular-nums">{money(st.ownerNet)}</td></tr>
                 </tbody>
-              </table>
+              </table></div>
               <p className="mt-2 text-muted-foreground">
                 Đêm bán {st.stats.soldNights}/{st.stats.propertyNights} đêm phòng. Chủ tự ở {st.stats.ownerNights} đêm ({st.stats.ownerStays} lượt); đã dùng {st.stats.freeNightsUsedThisYear}/{st.stats.annualFreeNights} đêm miễn phí năm nay.
               </p>
