@@ -10,7 +10,7 @@ export function Tooltip({ content, children, side = 'top' }: { content: React.Re
     <T.Root delayDuration={250}>
       <T.Trigger asChild>{children}</T.Trigger>
       <T.Portal>
-        <T.Content side={side} sideOffset={6} className={cn('z-50 max-w-xs rounded-md bg-lagoon-900 px-2.5 py-1.5 text-xs text-white shadow-float data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0')}>
+        <T.Content side={side} sideOffset={6} className={cn('z-50 max-w-xs rounded-md bg-lagoon-900 px-2.5 py-1.5 text-xs text-white shadow-float dark:bg-foreground dark:text-background data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0')}>
           {content}
         </T.Content>
       </T.Portal>

@@ -112,12 +112,12 @@ export default async function ReportsPage(props0: { searchParams: Promise<SP> })
                     {hotels.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 </label></PropertyGate>
-                {def.params.includes('date') && <label className="text-xs text-muted-foreground">Ngày<DateInput name="date" defaultValue={result?.params.date ?? sp.date} className={ui.input} /></label>}
-                {def.params.includes('asOf') && <label className="text-xs text-muted-foreground">Tính đến ngày<DateInput name="asOf" defaultValue={result?.params.date ?? sp.asOf} className={ui.input} /></label>}
+                {def.params.includes('date') && <label className="w-36 text-xs text-muted-foreground">Ngày<DateInput name="date" defaultValue={result?.params.date ?? sp.date} className={ui.input} /></label>}
+                {def.params.includes('asOf') && <label className="w-36 text-xs text-muted-foreground">Tính đến ngày<DateInput name="asOf" defaultValue={result?.params.date ?? sp.asOf} className={ui.input} /></label>}
                 {def.params.includes('range') && (
                   <>
-                    <label className="text-xs text-muted-foreground">Từ ngày<DateInput name="from" defaultValue={result?.params.from ?? sp.from} className={ui.input} /></label>
-                    <label className="text-xs text-muted-foreground">Đến ngày<DateInput name="to" defaultValue={result?.params.to ?? sp.to} className={ui.input} /></label>
+                    <label className="w-36 text-xs text-muted-foreground">Từ ngày<DateInput name="from" defaultValue={result?.params.from ?? sp.from} className={ui.input} /></label>
+                    <label className="w-36 text-xs text-muted-foreground">Đến ngày<DateInput name="to" defaultValue={result?.params.to ?? sp.to} className={ui.input} /></label>
                   </>
                 )}
                 <button className={ui.primary}>Xem báo cáo</button>

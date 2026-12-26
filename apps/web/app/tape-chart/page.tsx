@@ -219,7 +219,7 @@ function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: str
               <td key={d} colSpan={s.span} className={cn('h-12 border-b border-l px-0.5 py-px sm:h-10 sm:p-0.5', today && 'bg-primary/5')}>
                 <Link href={`/reservations/${res.id}`} draggable={false} data-find={plainText(`${res.guest} ${res.code} ${res.source}`)} {...drag} title={movable ? `${tip}\nGiữ và kéo sang phòng khác để đổi phòng` : tip} aria-label={tip.replace(/\n/g, '. ')} className={cn('flex h-full min-w-0 flex-col justify-center overflow-hidden px-1.5 leading-tight transition-opacity hover:brightness-95 group-data-[finding]/tape:opacity-30 data-[found]:!opacity-100 data-[found=current]:ring-[3px] data-[found=current]:ring-gold group-has-[th[data-found]]/row:!opacity-100 data-[dragging]:opacity-50 data-[dragging]:ring-2 data-[dragging]:ring-primary', movable && 'cursor-grab select-none [-webkit-touch-callout:none]', look, cut.left ? 'rounded-r-md' : 'rounded-md', cut.right && 'rounded-r-none')}>
                   <span className="truncate font-medium">{cut.left && '‹ '}{shortName(res.guest)}</span>
-                  {s.span > 1 && <span className="hidden truncate text-2xs opacity-80 sm:block">{shortSource(res.source)} · {res.pax} khách</span>}
+                  {s.span > 1 && <span className="hidden truncate text-2xs opacity-80 sm:block">{shortSource(codeLabel(res.source))} · {res.pax} khách</span>}
                 </Link>
               </td>
             );

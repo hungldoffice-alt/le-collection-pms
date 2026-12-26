@@ -29,8 +29,8 @@ export function NewCampaign({ props, chain }: { props: { id: string; name: strin
       <label>Tên chiến dịch<input className={cn(ui.input, 'mt-1 w-56')} value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>Phạm vi<select className={cn(ui.input, 'mt-1')} value={pid} onChange={(e) => setPid(e.target.value)}>{chain && <option value="">Cả chuỗi</option>}{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label>Kênh quảng cáo<input className={cn(ui.input, 'mt-1 w-32')} value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="facebook" /></label>
-      <label>Từ ngày<DateInput className={cn(ui.input, 'mt-1')} value={start} onChange={(e) => setStart(e.target.value)} /></label>
-      <label>Đến ngày<DateInput className={cn(ui.input, 'mt-1')} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+      <label className="w-36">Từ ngày<DateInput className={cn(ui.input, 'mt-1')} value={start} onChange={(e) => setStart(e.target.value)} /></label>
+      <label className="w-36">Đến ngày<DateInput className={cn(ui.input, 'mt-1')} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
       <GuardButton className={ui.primary} disabled={busy} missing={[code.length < 2 && 'mã (ít nhất 2 ký tự)', name.trim().length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => go(() => createCampaign({ code, name, ...(pid ? { propertyId: pid } : {}), channel: channel || undefined, startDate: start || undefined, endDate: end || undefined }), 'Đã tạo', () => { setCode(''); setName(''); })}>Tạo chiến dịch</GuardButton>
       {node}
     </div>

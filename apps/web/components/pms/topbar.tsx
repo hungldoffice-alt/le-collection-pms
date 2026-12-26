@@ -16,7 +16,8 @@ import type { InboxItem, Me } from '@/lib/api';
 import { canSee, QUICK_CREATE, visibleModules, type MenuAccess } from '@/lib/modules';
 import { propertyParam, shownProperty } from '@/lib/property-pages';
 import { cn } from '@/lib/utils';
-import { ALERT_CATEGORIES, ALERT_CATEGORY_LABEL, nightAuditLagDays, PROPERTY_SEARCH_TAG } from '@lc/shared';
+import { ALERT_CATEGORIES, ALERT_CATEGORY_LABEL, nightAuditLagDays, PROPERTY_SEARCH_TAG, type ThemePref } from '@lc/shared';
+import { ThemeMenu } from '@/components/pms/theme-clock';
 import { logoutAction } from '@/app/login/actions';
 import { inboxAction, searchAction, setPropertyAction, type SearchHit } from '@/app/shell-actions';
 
@@ -65,14 +66,14 @@ export function PropertySwitcher({ properties, current, chain, wanted = '' }: { 
   if (!chain && properties.length === 1 && cur && st)
     return (
       <span className={cn(btn, 'pointer-events-none min-w-0 max-w-[11rem] sm:max-w-[16rem]')} aria-label="Cơ sở làm việc">
-        <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-white', st.dot)} aria-hidden />
+        <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-card', st.dot)} aria-hidden />
         <span className="line-clamp-2 text-left text-xs leading-tight sm:line-clamp-1 sm:text-sm">{st.short || cur.name}</span>
       </span>
     );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn(btn, 'min-w-0 max-w-[11rem] border border-border bg-card sm:max-w-[16rem]', pending && 'opacity-60')} aria-label="Chọn cơ sở làm việc">
-        {st ? <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-white', st.dot)} aria-hidden /> : <Building2 className="size-4 shrink-0" />}
+        {st ? <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-card', st.dot)} aria-hidden /> : <Building2 className="size-4 shrink-0" />}
         <span className="line-clamp-2 text-left text-xs leading-tight sm:line-clamp-1 sm:text-sm">{cur ? propertyStyle(cur.id).short || cur.name : 'Tất cả cơ sở'}</span>
         <ChevronDown className="size-3.5 shrink-0 opacity-70" />
       </DropdownMenuTrigger>
@@ -170,7 +171,7 @@ export function InboxBell({ propertyIds }: { propertyIds: string[] }) {
     <DropdownMenu onOpenChange={(o) => o && load()}>
       <DropdownMenuTrigger className={cn(btn, 'relative w-9 justify-center px-0')} aria-label={total ? `Việc cần làm: ${total}` : 'Việc cần làm'}>
         <Bell className="size-[18px]" />
-        {total > 0 && <span className={cn('absolute right-0.5 top-0.5 min-w-[1.25rem] rounded-full px-1 text-center text-2xs font-semibold leading-[1.25rem] text-white tabular-nums', urgent ? 'bg-destructive' : 'bg-brand-secondary')}>{total > 99 ? '99+' : total}</span>}
+        {total > 0 && <span className={cn('absolute right-0.5 top-0.5 min-w-[1.25rem] rounded-full px-1 text-center text-2xs font-semibold leading-[1.25rem] tabular-nums', urgent ? 'bg-destructive text-destructive-foreground' : 'bg-brand-secondary text-primary-foreground')}>{total > 99 ? '99+' : total}</span>}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuLabel>Việc cần làm</DropdownMenuLabel>
@@ -210,7 +211,7 @@ export function InboxBell({ propertyIds }: { propertyIds: string[] }) {
 }
 
 /** Tài khoản: tên, trang của tôi, đăng xuất */
-export function UserMenu({ name }: { name: string }) {
+export function UserMenu({ name, theme }: { name: string; theme: ThemePref }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn(btn, 'max-w-48')} aria-label="Tài khoản">
@@ -243,6 +244,8 @@ export function UserMenu({ name }: { name: string }) {
             Có gì mới
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <ThemeMenu initial={theme} />
         <DropdownMenuSeparator />
         <form action={logoutAction}>
           <DropdownMenuItem asChild>
@@ -505,7 +508,7 @@ export function CommandPalette({ me, propertyId, searchIn }: { me: Access; prope
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={onKey}
               placeholder="Mã đặt phòng, mã OTA, tên khách, số phòng hoặc tên màn hình"
-              className="h-14 flex-1 bg-transparent text-base outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 placeholder:text-muted-foreground sm:h-12 sm:text-sm"
+              className="h-14 flex-1 bg-transparent text-base outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-muted-foreground sm:h-12 sm:text-sm"
               aria-label="Tìm kiếm"
               role="combobox"
               aria-expanded

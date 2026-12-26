@@ -73,9 +73,11 @@ export const guestTheme = (id?: string | null): GuestTheme => {
 export const guestThemeStyle = (t: GuestTheme): React.CSSProperties =>
   ({ backgroundColor: t.base, color: t.text, '--aura-1': t.glow1, '--aura-2': t.glow2 } as React.CSSProperties);
 
-export type MarkTone = 'tri' | 'tri-on-teal' | 'gold-on-teal' | 'white-on-teal' | 'teal' | 'gold' | 'white' | 'gold-on-black';
+export type MarkTone = 'tri' | 'tri-dark' | 'tri-on-teal' | 'gold-on-teal' | 'white-on-teal' | 'teal' | 'gold' | 'white' | 'gold-on-black';
 const TONES: Record<MarkTone, { tile: string | null; loop: string; left: string; right: string }> = {
   tri: { tile: null, ...TRI_COLOR_MARK.light },
+  // Không ô nền, đặt thẳng trên nền tối của giao diện tối (bộ màu nền tối của quy chuẩn 2.0)
+  'tri-dark': { tile: null, ...TRI_COLOR_MARK.dark },
   'tri-on-teal': { tile: BRAND_COLORS.teal, ...TRI_COLOR_MARK.dark },
   'gold-on-teal': { tile: BRAND_COLORS.teal, loop: BRAND_COLORS.gold, left: BRAND_COLORS.gold, right: BRAND_COLORS.gold },
   'white-on-teal': { tile: BRAND_COLORS.teal, loop: '#FFFFFF', left: '#FFFFFF', right: '#FFFFFF' },

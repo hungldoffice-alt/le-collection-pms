@@ -26,7 +26,13 @@ function route(req: NextRequest) {
     headers.set('x-lc-guest', '1');
     return NextResponse.next({ request: { headers } });
   }
-  if (pathname.startsWith('/login') || pathname.startsWith('/pay/') || pathname.startsWith('/book')) return NextResponse.next();
+  // Trang đặt phòng và trang thanh toán QR của khách: công khai, luôn giao diện sáng (không đổi sáng, tối theo giờ như PMS)
+  if (pathname.startsWith('/pay/') || pathname.startsWith('/book')) {
+    const headers = new Headers(req.headers);
+    headers.set('x-lc-public', '1');
+    return NextResponse.next({ request: { headers } });
+  }
+  if (pathname.startsWith('/login')) return NextResponse.next();
   if (!req.cookies.get('lc_token')) {
     const url = req.nextUrl.clone();
     url.pathname = '/login';

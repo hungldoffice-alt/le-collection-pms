@@ -147,7 +147,7 @@ export class DunningService implements OnModuleInit, OnModuleDestroy {
         let status: 'SENT' | 'SKIPPED' | 'FAILED';
         let error: string | null = null;
         if (!to) { status = 'SKIPPED'; error = 'Đối tác chưa có email nhận sao kê'; }
-        else if (!this.email.configured()) { status = 'SKIPPED'; error = 'Chưa cấu hình SMTP_URL'; }
+        else if (!this.email.configured()) { status = 'SKIPPED'; error = 'Chưa cấu hình máy chủ gửi email (SMTP_URL)'; }
         else {
           const r = await this.email.send(to, this.subject(g.stage, g.agent.name), this.soaText(g.stage, g.agent.name, d, g.items, all));
           status = r.ok ? 'SENT' : 'FAILED';

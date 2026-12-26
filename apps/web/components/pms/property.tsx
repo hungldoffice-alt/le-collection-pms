@@ -16,8 +16,9 @@ const unit = (id: string, key: 'boutique' | 'garden' | 'lodge' | 'jardin' | 'har
   text: `text-property-${textKey}`,
   stroke: `stroke-property-${key}`,
   ring: `ring-property-${key}`,
-  // Nền đặc có chữ trắng cỡ nhỏ: san hô #F2795B / #D9603F chỉ đạt 2,7–3,7:1 với chữ trắng nên dùng San hô trầm #A8442C
-  solid: textKey === 'coral-deep' ? 'bg-property-coral-deep text-white' : `bg-property-${key} text-white`,
+  // Nền đặc có chữ trắng cỡ nhỏ: san hô #F2795B / #D9603F chỉ đạt 2,7–3,7:1 với chữ trắng nên dùng San hô trầm #A8442C.
+  // Chữ là text-property-fg (trắng ở giao diện sáng, sẫm ở giao diện tối vì nền đặc lúc đó là bản màu đã nâng sáng)
+  solid: textKey === 'coral-deep' ? 'bg-property-coral-deep text-property-fg' : `bg-property-${key} text-property-fg`,
 });
 // Tên lớp viết đủ cho Tailwind sinh CSS: bg-property-boutique bg-property-garden bg-property-lodge bg-property-jardin bg-property-harmony
 // border-l-property-boutique border-l-property-garden border-l-property-lodge border-l-property-jardin border-l-property-harmony
@@ -34,12 +35,12 @@ export const PROPERTIES: Record<string, { short: string; name: string; dot: stri
 };
 /** Màu cho cơ sở thêm sau (không ghi cứng): chọn theo mã cơ sở, cố định cho mỗi mã. Tên lớp viết đủ để Tailwind sinh CSS. */
 const EXTRA = [
-  { dot: 'bg-property-p6', border: 'border-l-property-p6', soft: 'bg-property-p6/10', text: 'text-property-p6', stroke: 'stroke-property-p6', ring: 'ring-property-p6', solid: 'bg-property-p6 text-white' },
-  { dot: 'bg-property-p7', border: 'border-l-property-p7', soft: 'bg-property-p7/10', text: 'text-property-p7', stroke: 'stroke-property-p7', ring: 'ring-property-p7', solid: 'bg-property-p7 text-white' },
-  { dot: 'bg-property-p8', border: 'border-l-property-p8', soft: 'bg-property-p8/10', text: 'text-property-p8', stroke: 'stroke-property-p8', ring: 'ring-property-p8', solid: 'bg-property-p8 text-white' },
-  { dot: 'bg-property-p9', border: 'border-l-property-p9', soft: 'bg-property-p9/10', text: 'text-property-p9', stroke: 'stroke-property-p9', ring: 'ring-property-p9', solid: 'bg-property-p9 text-white' },
-  { dot: 'bg-property-p10', border: 'border-l-property-p10', soft: 'bg-property-p10/10', text: 'text-property-p10', stroke: 'stroke-property-p10', ring: 'ring-property-p10', solid: 'bg-property-p10 text-white' },
-  { dot: 'bg-property-p11', border: 'border-l-property-p11', soft: 'bg-property-p11/10', text: 'text-property-p11', stroke: 'stroke-property-p11', ring: 'ring-property-p11', solid: 'bg-property-p11 text-white' },
+  { dot: 'bg-property-p6', border: 'border-l-property-p6', soft: 'bg-property-p6/10', text: 'text-property-p6', stroke: 'stroke-property-p6', ring: 'ring-property-p6', solid: 'bg-property-p6 text-property-fg' },
+  { dot: 'bg-property-p7', border: 'border-l-property-p7', soft: 'bg-property-p7/10', text: 'text-property-p7', stroke: 'stroke-property-p7', ring: 'ring-property-p7', solid: 'bg-property-p7 text-property-fg' },
+  { dot: 'bg-property-p8', border: 'border-l-property-p8', soft: 'bg-property-p8/10', text: 'text-property-p8', stroke: 'stroke-property-p8', ring: 'ring-property-p8', solid: 'bg-property-p8 text-property-fg' },
+  { dot: 'bg-property-p9', border: 'border-l-property-p9', soft: 'bg-property-p9/10', text: 'text-property-p9', stroke: 'stroke-property-p9', ring: 'ring-property-p9', solid: 'bg-property-p9 text-property-fg' },
+  { dot: 'bg-property-p10', border: 'border-l-property-p10', soft: 'bg-property-p10/10', text: 'text-property-p10', stroke: 'stroke-property-p10', ring: 'ring-property-p10', solid: 'bg-property-p10 text-property-fg' },
+  { dot: 'bg-property-p11', border: 'border-l-property-p11', soft: 'bg-property-p11/10', text: 'text-property-p11', stroke: 'stroke-property-p11', ring: 'ring-property-p11', solid: 'bg-property-p11 text-property-fg' },
 ];
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const cache = new Map<string, (typeof PROPERTIES)[string]>();

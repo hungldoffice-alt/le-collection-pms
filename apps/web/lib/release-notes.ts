@@ -26,6 +26,22 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-27-147',
+    date: '2026-12-27',
+    title: 'Giao diện tự đổi sáng và tối theo giờ Việt Nam',
+    prs: '[147]',
+    items: [
+      { kind: 'Mới', text: 'PMS tự đổi giao diện theo giờ Việt Nam: sáng từ 06:00, tối (nền sẫm, chữ sáng, dịu mắt khi trực đêm) từ 18:00. Đúng mốc là màn hình đang mở tự đổi, không cần tải lại. Giờ tính theo máy chủ nên máy đặt sai giờ vẫn đổi đúng lúc.' },
+      { kind: 'Mới', text: 'Muốn giữ một chế độ trên máy của mình: bấm vào tên tài khoản ở góc trên bên phải, mục "Giao diện trên máy này", chọn Luôn sáng hoặc Luôn tối; chọn lại Tự động theo giờ để về mặc định. Lựa chọn chỉ áp dụng cho máy đang dùng.' },
+      { kind: 'Lưu ý', text: 'Bản in luôn là giấy trắng chữ sẫm dù màn hình đang tối. Các trang gửi khách (nhận phòng trước, yêu cầu trong phòng, khảo sát, hoá đơn, thanh toán QR, đặt phòng) luôn sáng.' },
+      { kind: 'Thay đổi', text: 'Nguồn đặt phòng và phân khúc hiện tên tiếng Việt (Trực tiếp, Đoàn, Doanh nghiệp, Website) thay cho mã DIRECT, GROUP, CORPORATE, WEB ở Báo cáo tổng quan (Nguồn khách), thanh đặt phòng trên Lịch phòng, Đại lý, hợp đồng (Sản lượng; Nguồn, phân khúc) và Tiếp thị (Theo kênh).', roles: [FO, SA, MG] },
+      { kind: 'Thay đổi', text: 'Dễ đọc hơn: chữ gợi ý trong ô nhập và ô "Tìm trang…" đậm hơn; hợp đồng, đối tác, nguồn đặt đang tắt và bộ phận chưa có người không còn bị làm mờ cả dòng mà hiện chữ màu phụ trên nền nhạt.' },
+      { kind: 'Thay đổi', text: 'Ô ngày hiện trọn ngày tháng năm ở mọi nơi. Trước đây ô Từ ngày, Đến ngày ở Trung tâm báo cáo, Sao kê công nợ, Điểm đặt hàng động và Hiệu quả tiếp thị bị bóp chỉ còn thấy ngày và tháng; ô ngày hẹp ở vài bộ lọc (Hoá đơn nội bộ, Tiêu thụ năng lượng) bị che mất mấy số cuối của năm. Trên màn hình cảm ứng, nút mở lịch trong ô ngày rộng hơn, dễ chạm hơn.' },
+      { kind: 'Thay đổi', text: 'Trên điện thoại và máy tính bảng, các mục trong menu thả (chọn cơ sở, Tạo mới, tên tài khoản, Thao tác khác của đặt phòng) cao hơn, dễ chạm hơn. Menu dài hơn màn hình thì cuộn được ngay trong menu: trước đây khi xoay ngang điện thoại, mục cuối của Tạo mới bị che, không bấm tới được.' },
+      { kind: 'Thay đổi', text: 'Tin nhắn khách: lý do bỏ qua ghi tên mẫu và tên kênh, ví dụ Chưa bật mẫu "Xác nhận đặt phòng" cho kênh Email, thay cho mã viết hoa trước đây. Lời báo chưa cấu hình email ghi "Chưa cấu hình máy chủ gửi email (SMTP_URL)".', roles: [FO, SA, MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-27-145',
     date: '2026-12-27',
     title: 'Địa chỉ mới của Le Harmony',

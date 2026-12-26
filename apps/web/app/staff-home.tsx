@@ -93,7 +93,7 @@ export async function StaffHome({ me }: { me: Me }) {
             {tasks.slice(0, 6).map((t) => (
               <li key={t.key}>
                 <Link href={t.href} className={cn('flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 py-2.5 hover:border-primary', t.category === 'URGENT' && 'border-destructive/40 bg-destructive/5')}>
-                  <span className={cn('flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-sm font-semibold tabular-nums', t.category === 'URGENT' ? 'bg-destructive text-white' : t.tone === 'warn' ? 'bg-gold-soft text-gold-deep' : 'bg-module-hotel-soft text-primary')}>{t.count}</span>
+                  <span className={cn('flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-sm font-semibold tabular-nums', t.category === 'URGENT' ? 'bg-destructive text-destructive-foreground' : t.tone === 'warn' ? 'bg-gold-soft text-gold-deep' : 'bg-module-hotel-soft text-primary')}>{t.count}</span>
                   <span className="flex-1 text-sm font-medium">{t.title}</span>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                 </Link>
